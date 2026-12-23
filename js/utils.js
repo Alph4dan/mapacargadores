@@ -48,9 +48,9 @@
 
     let status = 'offline';
     let statusLabel = 'Sin servicio';
-    let badgeText = 'Fuera de servicio';
-    let badgeClass = 'bg-slate-200 text-slate-700 dark:bg-slate-700 dark:text-slate-300';
-    let markerBg = '#64748b';
+    let badgeText = 'Inactivo';
+    let badgeClass = 'bg-slate-500/15 text-slate-600 dark:text-slate-300 border border-slate-400/25';
+    let markerBg = '#94a3b8';
 
     if (total > 0 && broken < total) {
       if (isPublicCensus) {
@@ -58,34 +58,34 @@
           status = 'partial';
           statusLabel = 'Solo clientes';
           badgeText = `${total} ${total === 1 ? 'toma' : 'tomas'} · Clientes`;
-          badgeClass = 'bg-amber-100 text-amber-800 dark:bg-amber-500/20 dark:text-amber-300';
-          markerBg = '#f59e0b';
+          badgeClass = 'bg-amber-500/15 text-amber-700 dark:text-amber-200 border border-amber-400/25';
+          markerBg = '#fbbf24';
         } else {
           status = 'available';
           statusLabel = 'Público';
-          badgeText = `${total} ${total === 1 ? 'toma' : 'tomas'} · Operativo`;
-          badgeClass = 'bg-emerald-100 text-emerald-800 dark:bg-emerald-500/20 dark:text-emerald-300';
-          markerBg = '#10b981';
+          badgeText = `${total} ${total === 1 ? 'toma' : 'tomas'} · Activo`;
+          badgeClass = 'bg-teal-500/15 text-teal-700 dark:text-teal-200 border border-teal-400/25';
+          markerBg = '#2dd4bf';
         }
       } else {
         if (free === total) {
           status = 'available';
           statusLabel = 'Libre';
-          badgeText = `${free}/${total} libres · Libre`;
-          badgeClass = 'bg-emerald-100 text-emerald-800 dark:bg-emerald-500/20 dark:text-emerald-300';
-          markerBg = '#10b981';
+          badgeText = `${free}/${total} libres`;
+          badgeClass = 'bg-teal-500/15 text-teal-700 dark:text-teal-200 border border-teal-400/25';
+          markerBg = '#2dd4bf';
         } else if (free > 0) {
           status = 'partial';
           statusLabel = 'Parcial';
-          badgeText = `${free}/${total} libres · Parcial`;
-          badgeClass = 'bg-amber-100 text-amber-800 dark:bg-amber-500/20 dark:text-amber-300';
-          markerBg = '#f59e0b';
+          badgeText = `${free}/${total} libres`;
+          badgeClass = 'bg-amber-500/15 text-amber-700 dark:text-amber-200 border border-amber-400/25';
+          markerBg = '#fbbf24';
         } else {
           status = 'occupied';
           statusLabel = 'Ocupado';
-          badgeText = `0/${total} libres · Ocupado`;
-          badgeClass = 'bg-rose-100 text-rose-800 dark:bg-rose-500/20 dark:text-rose-300';
-          markerBg = '#f43f5e';
+          badgeText = `0/${total} libres`;
+          badgeClass = 'bg-rose-500/15 text-rose-700 dark:text-rose-200 border border-rose-400/25';
+          markerBg = '#fb7185';
         }
       }
     }

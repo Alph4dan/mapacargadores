@@ -242,8 +242,8 @@
 
     window.addEventListener('resize', () => {
       if (window.innerWidth >= 1024) {
-        document.getElementById('sidebarPanel').classList.remove('hidden');
-        document.getElementById('mapSection').classList.remove('hidden');
+        document.getElementById('sidebarPanel')?.classList.remove('hidden');
+        document.getElementById('mapOverlays')?.classList.remove('hidden');
         CM.map.invalidateSize();
       }
     });

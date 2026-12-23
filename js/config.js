@@ -15,23 +15,23 @@
   ];
 
   const OPERATOR_COLORS = {
-    'Iberdrola': 'bg-emerald-100 text-emerald-800 dark:bg-emerald-500/20 dark:text-emerald-300',
-    'Repsol Waylet': 'bg-orange-100 text-orange-800 dark:bg-orange-500/20 dark:text-orange-300',
-    'Endesa X Way': 'bg-blue-100 text-blue-800 dark:bg-blue-500/20 dark:text-blue-300',
-    'Zunder': 'bg-violet-100 text-violet-800 dark:bg-violet-500/20 dark:text-violet-300',
-    'Tesla Supercharger': 'bg-rose-100 text-rose-800 dark:bg-rose-500/20 dark:text-rose-300',
-    'Ionity': 'bg-indigo-100 text-indigo-800 dark:bg-indigo-500/20 dark:text-indigo-300',
-    'Wenea': 'bg-cyan-100 text-cyan-800 dark:bg-cyan-500/20 dark:text-cyan-300',
-    'Acciona Recarga': 'bg-lime-100 text-lime-800 dark:bg-lime-500/20 dark:text-lime-300',
-    'Allego': 'bg-sky-100 text-sky-800 dark:bg-sky-500/20 dark:text-sky-300',
-    'Mercadona': 'bg-green-100 text-green-800 dark:bg-green-500/20 dark:text-green-300',
-    'Lidl': 'bg-yellow-100 text-yellow-800 dark:bg-yellow-500/20 dark:text-yellow-300',
-    'TotalEnergies': 'bg-amber-100 text-amber-800 dark:bg-amber-500/20 dark:text-amber-300',
-    'Powerdot': 'bg-teal-100 text-teal-800 dark:bg-teal-500/20 dark:text-teal-300',
-    'Telpark': 'bg-fuchsia-100 text-fuchsia-800 dark:bg-fuchsia-500/20 dark:text-fuchsia-300',
-    'Endolla Barcelona': 'bg-pink-100 text-pink-800 dark:bg-pink-500/20 dark:text-pink-300',
-    'EMT Madrid': 'bg-blue-100 text-blue-800 dark:bg-blue-500/20 dark:text-blue-300',
-    'BP pulse': 'bg-emerald-100 text-emerald-800 dark:bg-emerald-500/20 dark:text-emerald-300'
+    'Iberdrola': 'bg-teal-500/15 text-teal-700 dark:text-teal-200 border border-teal-400/25',
+    'Repsol Waylet': 'bg-amber-500/15 text-amber-700 dark:text-amber-200 border border-amber-400/25',
+    'Endesa X Way': 'bg-sky-500/15 text-sky-700 dark:text-sky-200 border border-sky-400/25',
+    'Zunder': 'bg-indigo-500/15 text-indigo-700 dark:text-indigo-200 border border-indigo-400/25',
+    'Tesla Supercharger': 'bg-rose-500/15 text-rose-700 dark:text-rose-200 border border-rose-400/25',
+    'Ionity': 'bg-blue-500/15 text-blue-700 dark:text-blue-200 border border-blue-400/25',
+    'Wenea': 'bg-cyan-500/15 text-cyan-700 dark:text-cyan-200 border border-cyan-400/25',
+    'Acciona Recarga': 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-200 border border-emerald-400/25',
+    'Allego': 'bg-sky-500/15 text-sky-700 dark:text-sky-200 border border-sky-400/25',
+    'Mercadona': 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-200 border border-emerald-400/25',
+    'Lidl': 'bg-amber-500/15 text-amber-700 dark:text-amber-200 border border-amber-400/25',
+    'TotalEnergies': 'bg-orange-500/15 text-orange-700 dark:text-orange-200 border border-orange-400/25',
+    'Powerdot': 'bg-teal-500/15 text-teal-700 dark:text-teal-200 border border-teal-400/25',
+    'Telpark': 'bg-violet-500/15 text-violet-700 dark:text-violet-200 border border-violet-400/25',
+    'Endolla Barcelona': 'bg-indigo-500/15 text-indigo-700 dark:text-indigo-200 border border-indigo-400/25',
+    'EMT Madrid': 'bg-blue-500/15 text-blue-700 dark:text-blue-200 border border-blue-400/25',
+    'BP pulse': 'bg-teal-500/15 text-teal-700 dark:text-teal-200 border border-teal-400/25'
   };
 
   const OVERPASS_ENDPOINTS = [

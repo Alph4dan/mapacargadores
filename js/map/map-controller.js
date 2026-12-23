@@ -14,8 +14,8 @@
       const active = btn.dataset.basemap === CM.state.basemap;
       btn.className = `basemap-btn px-2.5 py-1 rounded-full transition ${
         active
-          ? 'bg-slate-900 text-white dark:bg-emerald-600 shadow-sm'
-          : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
+          ? 'glass-btn-primary text-white'
+          : 'text-slate-600 dark:text-slate-300 hover:bg-white/20 dark:hover:bg-white/10'
       }`;
     });
   }
@@ -41,9 +41,11 @@
     const mapEl = document.getElementById('map');
     const mode = CM.state.basemap || 'esri';
 
-    // Aplicar inversión oscura CSS únicamente en capas ráster claras (IGN / OSM)
+    // Aplicar inversión oscura CSS en capas ráster claras (IGN / OSM) y tono azul profundo en Esri oscuro
     const needsCssDark = isDark && (mode === 'ign' || mode === 'osm');
+    const needsDeepBlueTint = isDark && mode === 'esri';
     mapEl.classList.toggle('dark-raster-tiles', needsCssDark);
+    mapEl.classList.toggle('deep-blue-dark-tiles', needsDeepBlueTint);
 
     if (mode === 'ign') {
       const ignLayer = L.tileLayer(
@@ -158,7 +160,8 @@
       const label = formatMarkerLabel(s);
       const html = `
         <div class="ev-marker-wrapper">
-          <div class="ev-marker-pill ${isSel ? 'active-marker' : ''}" style="background:${s.meta.markerBg}; color:#ffffff;">
+          <div class="ev-marker-pill ${isSel ? 'active-marker' : ''}">
+            <span class="ev-marker-dot" style="background:${s.meta.markerBg}; box-shadow: 0 0 8px ${s.meta.markerBg};"></span>
             <span>${escapeHtml(label)}</span>
           </div>
         </div>`;
@@ -167,8 +170,8 @@
         icon: L.divIcon({
           className: '',
           html,
-          iconSize: [64, 28],
-          iconAnchor: [32, 14]
+          iconSize: [74, 28],
+          iconAnchor: [37, 14]
         }),
         zIndexOffset: isSel ? 1000 : 0
       });

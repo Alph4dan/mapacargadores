@@ -1,0 +1,1713 @@
+<!DOCTYPE html>
+<html lang="es" class="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CargaMapa · Puntos de recarga EV</title>
+
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+          },
+          colors: {
+            brand: {
+              50: '#ecfdf5',
+              100: '#d1fae5',
+              500: '#10b981',
+              600: '#059669',
+              700: '#047857',
+            }
+          }
+        }
+      }
+    };
+  </script>
+
+  <!-- Leaflet CSS -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="" />
+
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+
+  <style>
+    /* Base typography & scrollbars */
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      overflow: hidden;
+    }
+
+    /* Custom subtle scrollbar */
+    .custom-scroll::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    .custom-scroll::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    .custom-scroll::-webkit-scrollbar-thumb {
+      background-color: rgba(148, 163, 184, 0.45);
+      border-radius: 9999px;
+    }
+    .custom-scroll::-webkit-scrollbar-thumb:hover {
+      background-color: rgba(100, 116, 139, 0.65);
+    }
+
+    /* Hide scrollbar for horizontal pill strips */
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+
+    /* Leaflet container layering */
+    .leaflet-container {
+      font-family: 'Inter', system-ui, sans-serif;
+      z-index: 1;
+    }
+    .leaflet-control-zoom {
+      border: none !important;
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.12) !important;
+      border-radius: 12px !important;
+      overflow: hidden;
+    }
+    .leaflet-control-zoom a {
+      background-color: rgba(255, 255, 255, 0.94) !important;
+      color: #0f172a !important;
+      border-color: rgba(226, 232, 240, 0.9) !important;
+      width: 36px !important;
+      height: 36px !important;
+      line-height: 36px !important;
+    }
+    .dark .leaflet-control-zoom a {
+      background-color: rgba(15, 23, 42, 0.92) !important;
+      color: #f8fafc !important;
+      border-color: rgba(51, 65, 85, 0.8) !important;
+    }
+    .leaflet-control-attribution {
+      font-size: 10px !important;
+      background: rgba(255, 255, 255, 0.7) !important;
+      backdrop-filter: blur(4px);
+      border-top-left-radius: 8px;
+    }
+    .dark .leaflet-control-attribution {
+      background: rgba(15, 23, 42, 0.75) !important;
+      color: #94a3b8 !important;
+    }
+    .dark .leaflet-control-attribution a {
+      color: #34d399 !important;
+    }
+
+    /* Custom price marker pill */
+    .ev-marker-wrapper {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .ev-marker-wrapper:hover {
+      transform: translateY(-3px) scale(1.08);
+      z-index: 9999 !important;
+    }
+    .ev-marker-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 4px 8px;
+      border-radius: 9999px;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      white-space: nowrap;
+      box-shadow: 0 6px 16px rgba(15, 23, 42, 0.22);
+      border: 2px solid #ffffff;
+      cursor: pointer;
+    }
+    .ev-marker-pill.active-marker {
+      transform: scale(1.16);
+      box-shadow: 0 0 0 4px rgba(16, 185, 129, 0.35), 0 8px 20px rgba(15, 23, 42, 0.35);
+    }
+
+    /* Status dot pulse */
+    @keyframes pulse-ring {
+      0% { transform: scale(0.8); opacity: 0.9; }
+      70% { transform: scale(2.3); opacity: 0; }
+      100% { transform: scale(2.3); opacity: 0; }
+    }
+    .user-location-dot {
+      position: relative;
+      width: 16px;
+      height: 16px;
+      border-radius: 9999px;
+      background: #2563eb;
+      border: 3px solid #ffffff;
+      box-shadow: 0 2px 10px rgba(37, 99, 235, 0.5);
+    }
+    .user-location-dot::after {
+      content: '';
+      position: absolute;
+      inset: -4px;
+      border-radius: 9999px;
+      background: rgba(37, 99, 235, 0.45);
+      animation: pulse-ring 2s cubic-bezier(0.215, 0.61, 0.355, 1) infinite;
+    }
+
+    /* Custom range slider */
+    input[type='range'] {
+      -webkit-appearance: none;
+      appearance: none;
+      height: 5px;
+      border-radius: 9999px;
+      background: #cbd5e1;
+      outline: none;
+    }
+    .dark input[type='range'] {
+      background: #334155;
+    }
+    input[type='range']::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 16px;
+      height: 16px;
+      border-radius: 9999px;
+      background: #10b981;
+      border: 2px solid #ffffff;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25);
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 h-screen w-screen flex flex-col selection:bg-emerald-500/20 selection:text-emerald-700 dark:selection:text-emerald-300">
+
+  <!-- ======================= TOP HEADER ======================= -->
+  <header class="z-30 shrink-0 bg-white/90 dark:bg-slate-900/90 backdrop-blur-md border-b border-slate-200/80 dark:border-slate-800">
+    <div class="px-3 sm:px-4 h-14 sm:h-16 flex items-center justify-between gap-2 sm:gap-4">
+
+      <!-- Logo & Brand + Transparency Pill -->
+      <div class="flex items-center gap-2.5 min-w-0">
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-emerald-500 to-teal-600 flex items-center justify-center text-white shadow-sm shrink-0">
+          <i data-lucide="zap" class="w-5 h-5 fill-current"></i>
+        </div>
+        <div class="flex flex-col leading-tight min-w-0">
+          <span class="font-extrabold tracking-tight text-base sm:text-lg text-slate-900 dark:text-white truncate">CargaMapa</span>
+          <button id="dataModeBadge" onclick="openApiModal()" title="Haz clic para configurar una API real" class="inline-flex items-center gap-1.5 text-[11px] font-medium px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 dark:bg-amber-500/15 dark:text-amber-300 border border-amber-200/80 dark:border-amber-500/30 hover:opacity-90 transition w-fit mt-0.5">
+            <span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span>
+            <span id="dataModeBadgeText">Modo demo · Datos simulados</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Search input (Desktop) -->
+      <div class="hidden md:flex flex-1 max-w-md relative">
+        <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+        <input id="searchInputDesktop" type="text" placeholder="Buscar zona, calle, operador o estación..."
+          class="w-full pl-10 pr-9 py-2 rounded-xl bg-slate-100 dark:bg-slate-800/80 border border-transparent focus:border-emerald-500 focus:bg-white dark:focus:bg-slate-900 text-sm outline-none transition placeholder:text-slate-400" />
+        <button id="clearSearchDesktop" class="hidden absolute right-2.5 top-1/2 -translate-y-1/2 p-1 rounded-lg hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-400">
+          <i data-lucide="x" class="w-3.5 h-3.5"></i>
+        </button>
+      </div>
+
+      <!-- Right Action Buttons -->
+      <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+        <!-- Refresh Status Button -->
+        <button id="refreshBtn" onclick="refreshStations()" title="Actualizar estado y disponibilidad"
+          class="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200/80 dark:hover:bg-slate-700 text-xs sm:text-sm font-medium text-slate-700 dark:text-slate-200 transition">
+          <i id="refreshIcon" data-lucide="refresh-cw" class="w-4 h-4"></i>
+          <span class="hidden sm:inline">Actualizar</span>
+        </button>
+
+        <!-- Connect Real API Button -->
+        <button onclick="openApiModal()" title="Conectar API real"
+          class="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-2 rounded-xl bg-slate-900 dark:bg-emerald-600 hover:bg-slate-800 dark:hover:bg-emerald-500 text-white text-xs sm:text-sm font-medium shadow-sm transition">
+          <i data-lucide="plug-zap" class="w-4 h-4"></i>
+          <span class="hidden lg:inline">Conectar API</span>
+        </button>
+
+        <!-- Dark Mode Toggle -->
+        <button id="themeToggle" onclick="toggleTheme()" title="Cambiar tema claro/oscuro"
+          class="p-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200/80 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 transition">
+          <i data-lucide="moon" class="w-4 h-4 dark:hidden"></i>
+          <i data-lucide="sun" class="w-4 h-4 hidden dark:block"></i>
+        </button>
+      </div>
+    </div>
+
+    <!-- Mobile Search + City Selector Strip -->
+    <div class="px-3 pb-2.5 flex flex-col gap-2 border-t border-slate-100 dark:border-slate-800/80 pt-2">
+      <!-- Mobile Search -->
+      <div class="md:hidden relative">
+        <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+        <input id="searchInputMobile" type="text" placeholder="Buscar zona, calle u operador..."
+          class="w-full pl-9 pr-8 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800/80 text-sm outline-none focus:ring-2 focus:ring-emerald-500/40" />
+        <button id="clearSearchMobile" class="hidden absolute right-2 top-1/2 -translate-y-1/2 p-1 text-slate-400">
+          <i data-lucide="x" class="w-3.5 h-3.5"></i>
+        </button>
+      </div>
+
+      <!-- Quick City Selector & Mobile Filter Toggle -->
+      <div class="flex items-center justify-between gap-2">
+        <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5">
+          <button onclick="useGeolocation()" id="geoBtn"
+            class="shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold bg-blue-50 text-blue-700 dark:bg-blue-500/15 dark:text-blue-300 border border-blue-200 dark:border-blue-500/30 hover:bg-blue-100 dark:hover:bg-blue-500/25 transition">
+            <i data-lucide="locate-fixed" class="w-3.5 h-3.5"></i>
+            Mi ubicación
+          </button>
+          <div class="h-4 w-px bg-slate-200 dark:bg-slate-700 shrink-0 mx-0.5"></div>
+          <div id="cityPills" class="flex items-center gap-1.5">
+            <!-- Populated by JS -->
+          </div>
+        </div>
+
+        <button onclick="toggleFilters()" id="toggleFiltersBtn"
+          class="shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 transition">
+          <i data-lucide="sliders-horizontal" class="w-3.5 h-3.5"></i>
+          <span>Filtros</span>
+          <span id="activeFilterCount" class="hidden px-1.5 py-0.2 bg-emerald-500 text-white rounded-full text-[10px]">0</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Collapsible Filter Bar -->
+    <div id="filterBar" class="hidden px-3 sm:px-4 py-3 bg-slate-50/95 dark:bg-slate-900/95 border-t border-slate-200/80 dark:border-slate-800">
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 sm:gap-4 items-center">
+
+        <!-- Availability Status Filter -->
+        <div>
+          <label class="block text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">Disponibilidad</label>
+          <div class="inline-flex p-0.5 rounded-xl bg-slate-200/70 dark:bg-slate-800 w-full">
+            <button data-status="all" onclick="setStatusFilter('all')" class="status-filter-btn flex-1 py-1.5 px-2.5 rounded-lg text-xs font-semibold transition">Todos</button>
+            <button data-status="available" onclick="setStatusFilter('available')" class="status-filter-btn flex-1 py-1.5 px-2.5 rounded-lg text-xs font-semibold transition">Con libres ahora</button>
+          </div>
+        </div>
+
+        <!-- Connector Type Filter -->
+        <div>
+          <label class="block text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">Conector</label>
+          <div class="flex items-center gap-1 flex-wrap">
+            <button data-connector="all" onclick="setConnectorFilter('all')" class="conn-filter-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold transition">Todos</button>
+            <button data-connector="CCS2" onclick="setConnectorFilter('CCS2')" class="conn-filter-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold transition">CCS2</button>
+            <button data-connector="Tipo 2" onclick="setConnectorFilter('Tipo 2')" class="conn-filter-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold transition">Tipo 2</button>
+            <button data-connector="CHAdeMO" onclick="setConnectorFilter('CHAdeMO')" class="conn-filter-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold transition">CHAdeMO</button>
+          </div>
+        </div>
+
+        <!-- Minimum Power Filter -->
+        <div>
+          <label class="block text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">Potencia mínima</label>
+          <div class="flex items-center gap-1">
+            <button data-power="0" onclick="setPowerFilter(0)" class="power-filter-btn flex-1 py-1.5 px-2 rounded-lg text-xs font-semibold transition">Todas</button>
+            <button data-power="50" onclick="setPowerFilter(50)" class="power-filter-btn flex-1 py-1.5 px-2 rounded-lg text-xs font-semibold transition">≥50 kW</button>
+            <button data-power="150" onclick="setPowerFilter(150)" class="power-filter-btn flex-1 py-1.5 px-2 rounded-lg text-xs font-semibold transition">≥150 kW</button>
+          </div>
+        </div>
+
+        <!-- Max Price Slider -->
+        <div>
+          <div class="flex items-center justify-between mb-1.5">
+            <label for="maxPriceSlider" class="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Precio máx.</label>
+            <span id="maxPriceLabel" class="text-xs font-bold text-emerald-600 dark:text-emerald-400">0.90 €/kWh</span>
+          </div>
+          <input id="maxPriceSlider" type="range" min="0.20" max="0.90" step="0.05" value="0.90" class="w-full" />
+        </div>
+
+        <!-- Sort Dropdown -->
+        <div>
+          <label for="sortSelect" class="block text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">Ordenar por</label>
+          <select id="sortSelect" onchange="setSort(this.value)"
+            class="w-full px-3 py-1.5 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-semibold outline-none focus:border-emerald-500">
+            <option value="distance">Más cercanos (km)</option>
+            <option value="price">Más baratos (€/kWh)</option>
+            <option value="power">Mayor potencia (kW)</option>
+          </select>
+        </div>
+
+      </div>
+    </div>
+  </header>
+
+  <!-- ======================= MAIN WORKSPACE ======================= -->
+  <main class="flex-1 flex flex-col lg:flex-row relative overflow-hidden">
+
+    <!-- SIDEBAR (Station List) -->
+    <aside id="sidebarPanel"
+      class="w-full lg:w-[400px] xl:w-[430px] shrink-0 bg-white dark:bg-slate-900 border-r border-slate-200/80 dark:border-slate-800 flex flex-col z-20 transition-all duration-300 h-full">
+
+      <!-- Quick Summary Strip -->
+      <div class="px-4 py-3 border-b border-slate-100 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/60 shrink-0">
+        <div class="grid grid-cols-3 gap-2">
+          <div class="bg-white dark:bg-slate-800/80 rounded-xl p-2.5 border border-slate-200/60 dark:border-slate-700/60">
+            <div class="text-[10px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Estaciones</div>
+            <div id="summaryCount" class="text-lg font-extrabold text-slate-900 dark:text-white leading-tight mt-0.5">0</div>
+          </div>
+          <div class="bg-white dark:bg-slate-800/80 rounded-xl p-2.5 border border-slate-200/60 dark:border-slate-700/60">
+            <div class="text-[10px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Desde</div>
+            <div id="summaryCheapest" class="text-lg font-extrabold text-emerald-600 dark:text-emerald-400 leading-tight mt-0.5">—</div>
+          </div>
+          <div class="bg-white dark:bg-slate-800/80 rounded-xl p-2.5 border border-slate-200/60 dark:border-slate-700/60">
+            <div class="text-[10px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Libres ahora</div>
+            <div id="summaryAvailable" class="text-lg font-extrabold text-slate-900 dark:text-white leading-tight mt-0.5">0</div>
+          </div>
+        </div>
+        <div class="flex items-center justify-between mt-2 text-[11px] text-slate-500 dark:text-slate-400">
+          <span id="lastUpdatedLabel">Actualizado: —</span>
+          <button onclick="toggleFavoritesOnly()" id="favOnlyBtn" class="inline-flex items-center gap-1 font-semibold hover:text-amber-500 transition">
+            <i data-lucide="star" class="w-3.5 h-3.5"></i>
+            Solo favoritos
+          </button>
+        </div>
+      </div>
+
+      <!-- Station Cards Container -->
+      <div id="stationList" class="flex-1 overflow-y-auto custom-scroll p-3 space-y-2.5">
+        <!-- Populated dynamically by JS -->
+      </div>
+    </aside>
+
+    <!-- MAP CONTAINER -->
+    <section id="mapSection" class="flex-1 relative h-full w-full">
+      <div id="map" class="w-full h-full"></div>
+
+      <!-- Floating Legend (Top Right on Desktop) -->
+      <div class="hidden sm:flex items-center gap-3 px-3.5 py-2 rounded-full bg-white/90 dark:bg-slate-900/90 backdrop-blur-md shadow-lg border border-slate-200/80 dark:border-slate-700/80 absolute top-3 right-3 z-[400] text-[11px] font-semibold">
+        <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>Libre</span>
+        <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-amber-500"></span>Parcial</span>
+        <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-rose-500"></span>Ocupado</span>
+        <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-slate-400"></span>Sin servicio</span>
+      </div>
+
+      <!-- STATION DETAIL SLIDE-OVER / CARD -->
+      <div id="detailPanel" class="hidden absolute z-[500] bottom-4 left-3 right-3 sm:left-auto sm:right-4 sm:bottom-4 sm:w-[390px] max-h-[80vh] flex flex-col bg-white dark:bg-slate-900 rounded-2xl shadow-2xl border border-slate-200/90 dark:border-slate-700 overflow-hidden transition-all">
+        <!-- Populated by JS -->
+      </div>
+    </section>
+
+    <!-- Mobile View Toggle FAB (List vs Map) -->
+    <button id="mobileViewToggle" onclick="toggleMobileView()"
+      class="lg:hidden fixed bottom-5 left-1/2 -translate-x-1/2 z-[600] inline-flex items-center gap-2 px-5 py-3 rounded-full bg-slate-900 dark:bg-emerald-600 text-white font-semibold text-sm shadow-xl border border-white/10 active:scale-95 transition">
+      <i id="mobileViewIcon" data-lucide="map" class="w-4 h-4"></i>
+      <span id="mobileViewText">Ver mapa</span>
+    </button>
+
+  </main>
+
+  <!-- ======================= MODAL: CONECTAR API REAL ======================= -->
+  <div id="apiModal" class="hidden fixed inset-0 z-[1000] bg-slate-950/60 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4">
+    <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-2xl w-full max-w-2xl max-h-[92vh] flex flex-col overflow-hidden">
+      <!-- Header -->
+      <div class="px-5 py-4 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
+        <div class="flex items-center gap-2.5">
+          <div class="w-9 h-9 rounded-xl bg-emerald-100 dark:bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
+            <i data-lucide="plug-zap" class="w-5 h-5"></i>
+          </div>
+          <div>
+            <h2 class="font-bold text-base sm:text-lg leading-tight">Conectar API real de recarga</h2>
+            <p class="text-xs text-slate-500 dark:text-slate-400">Sustituye los datos simulados por un proxy JSON propio</p>
+          </div>
+        </div>
+        <button onclick="closeApiModal()" class="p-2 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <!-- Body -->
+      <div class="p-5 overflow-y-auto custom-scroll space-y-4 text-sm">
+        <div class="p-3.5 rounded-xl bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/30 text-amber-900 dark:text-amber-200 text-xs leading-relaxed">
+          <strong class="font-semibold">¿Por qué hace falta un proxy backend?</strong>
+          Los proveedores de datos reales (<strong>Mapa REVE</strong>, <strong>Open Charge Map</strong>, <strong>Google Places API (New)</strong> o <strong>TomTom EV Availability</strong>) requieren claves privadas y suelen bloquear peticiones directas desde el navegador por CORS. Usa un pequeño endpoint en tu servidor (Node, Cloudflare Workers, Python, etc.) que consulte la API y devuelva JSON limpio.
+        </div>
+
+        <div class="space-y-3">
+          <div>
+            <label for="apiUrlInput" class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">URL de tu endpoint proxy (GET JSON)</label>
+            <input id="apiUrlInput" type="url" placeholder="https://tu-proxy.ejemplo.com/api/cargadores"
+              class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm outline-none focus:border-emerald-500" />
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label for="apiHeaderName" class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Cabecera opcional (ej. X-API-Key)</label>
+              <input id="apiHeaderName" type="text" placeholder="Authorization o X-API-Key"
+                class="w-full px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm outline-none focus:border-emerald-500" />
+            </div>
+            <div>
+              <label for="apiHeaderValue" class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Valor de la clave / token</label>
+              <input id="apiHeaderValue" type="password" placeholder="••••••••••••"
+                class="w-full px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm outline-none focus:border-emerald-500" />
+            </div>
+          </div>
+        </div>
+
+        <!-- Copyable JSON Schema -->
+        <div>
+          <div class="flex items-center justify-between mb-1.5">
+            <span class="text-xs font-semibold text-slate-700 dark:text-slate-300">Formato JSON esperado (array de estaciones)</span>
+            <button onclick="copySchema()" class="inline-flex items-center gap-1 text-xs font-semibold text-emerald-600 dark:text-emerald-400 hover:underline">
+              <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+              Copiar ejemplo
+            </button>
+          </div>
+          <pre id="jsonSchemaBlock" class="p-3.5 rounded-xl bg-slate-900 text-emerald-300 text-[11px] leading-relaxed overflow-x-auto custom-scroll">[
+  {
+    "id": "real-001",
+    "name": "Hub Recarga Castellana",
+    "operator": "Iberdrola",
+    "address": "Paseo de la Castellana 120",
+    "city": "Madrid",
+    "lat": 40.4498,
+    "lng": -3.6908,
+    "pricePerKwh": 0.45,
+    "tariffNote": "Sin suscripción",
+    "idleFee": "0,05 €/min tras 60 min",
+    "amenities": ["Parking", "24h", "Cafetería"],
+    "connectors": [
+      { "id": 1, "type": "CCS2", "maxPowerKw": 150, "status": "Libre" },
+      { "id": 2, "type": "CCS2", "maxPowerKw": 150, "status": "Ocupado" }
+    ]
+  }
+]</pre>
+        </div>
+      </div>
+
+      <!-- Footer -->
+      <div class="px-5 py-3.5 border-t border-slate-100 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/80 flex flex-wrap items-center justify-between gap-2">
+        <button onclick="switchToDemoMode()" class="px-3.5 py-2 rounded-xl text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-800 transition">
+          Volver a modo demo
+        </button>
+        <div class="flex items-center gap-2">
+          <button onclick="closeApiModal()" class="px-4 py-2 rounded-xl text-xs font-semibold border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 transition">
+            Cancelar
+          </button>
+          <button id="connectApiBtn" onclick="connectRealApi()" class="px-4 py-2 rounded-xl text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 text-white shadow-sm transition">
+            Conectar y cargar datos
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ======================= TOAST CONTAINER ======================= -->
+  <div id="toastContainer" class="fixed top-20 right-4 z-[1200] flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- Leaflet JS -->
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+
+  <script>
+    // =========================================================================
+    // CONFIG & CITIES
+    // =========================================================================
+    const CITIES = [
+      { id: 'Madrid', name: 'Madrid', lat: 40.4168, lng: -3.7038, zoom: 13 },
+      { id: 'Barcelona', name: 'Barcelona', lat: 41.3874, lng: 2.1686, zoom: 13 },
+      { id: 'Salamanca', name: 'Salamanca', lat: 40.9701, lng: -5.6635, zoom: 14 },
+      { id: 'Valencia', name: 'Valencia', lat: 39.4699, lng: -0.3763, zoom: 13 },
+      { id: 'Sevilla', name: 'Sevilla', lat: 37.3891, lng: -5.9845, zoom: 13 }
+    ];
+
+    const OPERATOR_COLORS = {
+      'Iberdrola': 'bg-emerald-100 text-emerald-800 dark:bg-emerald-500/20 dark:text-emerald-300',
+      'Repsol Waylet': 'bg-orange-100 text-orange-800 dark:bg-orange-500/20 dark:text-orange-300',
+      'Endesa X Way': 'bg-blue-100 text-blue-800 dark:bg-blue-500/20 dark:text-blue-300',
+      'Zunder': 'bg-violet-100 text-violet-800 dark:bg-violet-500/20 dark:text-violet-300',
+      'Tesla Supercharger': 'bg-rose-100 text-rose-800 dark:bg-rose-500/20 dark:text-rose-300',
+      'Ionity': 'bg-indigo-100 text-indigo-800 dark:bg-indigo-500/20 dark:text-indigo-300',
+      'Wenea': 'bg-cyan-100 text-cyan-800 dark:bg-cyan-500/20 dark:text-cyan-300',
+      'Acciona Recarga': 'bg-lime-100 text-lime-800 dark:bg-lime-500/20 dark:text-lime-300',
+      'Allego': 'bg-sky-100 text-sky-800 dark:bg-sky-500/20 dark:text-sky-300'
+    };
+
+    // =========================================================================
+    // SIMULATED DATASET (36 realistic stations across 5 Spanish cities)
+    // =========================================================================
+    function buildSimulatedStations() {
+      const now = new Date().toISOString();
+      const raw = [
+        // --- MADRID (8) ---
+        {
+          id: 'mad-01', name: 'Hub Castellana 120', operator: 'Iberdrola',
+          address: 'Paseo de la Castellana 120', city: 'Madrid', lat: 40.4498, lng: -3.6908,
+          pricePerKwh: 0.45, tariffNote: 'Sin suscripción', idleFee: '0,05 €/min tras 60 min',
+          amenities: ['Parking', '24h', 'Cafetería', 'Techo'],
+          connectors: [
+            { id: 1, type: 'CCS2', maxPowerKw: 150, status: 'Libre' },
+            { id: 2, type: 'CCS2', maxPowerKw: 150, status: 'Libre' },
+            { id: 3, type: 'CCS2', maxPowerKw: 50, status: 'Ocupado' },
+            { id: 4, type: 'Tipo 2', maxPowerKw: 22, status: 'Libre' }
+          ]
+        },
+        {
+          id: 'mad-02', name: 'Estación Repsol Méndez Álvaro', operator: 'Repsol Waylet',
+          address: 'Calle de Méndez Álvaro 52', city: 'Madrid', lat: 40.3976, lng: -3.6798,
+          pricePerKwh: 0.49, tariffNote: 'Descuento con app Waylet', idleFee: '0,08 €/min tras 45 min',
+          amenities: ['Cafetería', '24h', 'Aseos'],
+          connectors: [
+            { id: 1, type: 'CCS2', maxPowerKw: 350, status: 'Libre' },
+            { id: 2, type: 'CCS2', maxPowerKw: 350, status: 'Ocupado' },
+            { id: 3, type: 'CHAdeMO', maxPowerKw: 50, status: 'Libre' }
+          ]
+        },
+        {
+          id: 'mad-03', name: 'Supercharger Plaza Norte', operator: 'Tesla Supercharger',
+          address: 'Av. de la Vega 15', city: 'Madrid', lat: 40.4368, lng: -3.7191,
+          pricePerKwh: 0.39, tariffNote: 'Abierto a todos los EV', idleFee: '0,50 €/min al 100%',
+          amenities: ['Parking', '24h', 'Cafetería'],
+          connectors: [
+            { id: 1, type: 'CCS2', maxPowerKw: 250, status: 'Libre' },
+            { id: 2, type: 'CCS2', maxPowerKw: 250, status: 'Libre' },
+            { id: 3, type: 'CCS2', maxPowerKw: 250, status: 'Ocupado' },
+            { id: 4, type: 'CCS2', maxPowerKw: 250, status: 'Ocupado' }
+          ]
+        },
+        {
+          id: 'mad-04', name: 'Parking Serrano Plaza', operator: 'Endesa X Way',
+          address: 'Calle de Serrano 72', city: 'Madrid', lat: 40.4316, lng: -3.6869,
+          pricePerKwh: 0.35, tariffNote: 'Tarifa Pay per Use', idleFee: 'Gratis 2h',
+          amenities: ['Parking', 'Techo', 'Aseos'],
+          connectors: [
+            { id: 1, type: 'Tipo 2', maxPowerKw: 22, status: 'Ocupado' },
+            { id: 2, type: 'Tipo 2', maxPowerKw: 22, status: 'Ocupado' },
+            { id: 3, type: 'CCS2', maxPowerKw: 50, status: 'Ocupado' }
+          ]
+        },
+        {
+          id: 'mad-05', name: 'Zunder A-2 IFEMA', operator: 'Zunder',
+          address: 'Av. del Partenón 5', city: 'Madrid', lat: 40.4654, lng: -3.6163,
+          pricePerKwh: 0.55, tariffNote: 'Plug & Charge disponible', idleFee: '0,06 €/min tras 60 min',
+          amenities: ['Parking', '24h', 'Techo'],
+          connectors: [
+            { id: 1, type: 'CCS2', maxPowerKw: 350, status: 'Libre' },
+            { id: 2, type: 'CCS2', maxPowerKw: 150, status: 'Reservado' },
+            { id: 3, type: 'Tipo 2', maxPowerKw: 22, status: 'Libre' }
+          ]
+        },
+        {
+          id: 'mad-06', name: 'Ionity Las Rozas Hub', operator: 'Ionity',
+          address: 'Ctra. A-6 km 18', city: 'Madrid', lat: 40.4105, lng: -3.7392,
+          pricePerKwh: 0.65, tariffNote: '0,39€ con Passport', idleFee: 'Sin cargo extra',
+          amenities: ['24h', 'Cafetería', 'Aseos'],
+          connectors: [
+            { id: 1, type: 'CCS2', maxPowerKw: 350, status: 'Libre' },
+            { id: 2, type: 'CCS2', maxPowerKw: 350, status: 'Libre' }
+          ]
+        },
+        {
+          id: 'mad-07', name: 'Acciona Atocha Estación', operator: 'Acciona Recarga',
+          address: 'Plaza del Emperador Carlos V', city: 'Madrid', lat: 40.4071, lng: -3.6914,
+          pricePerKwh: 0.31, tariffNote: 'Energía 100% renovable', idleFee: '0,04 €/min tras 90 min',
+          amenities: ['Parking', 'Techo'],
+          connectors: [
+            { id: 1, type: 'Tipo 2', maxPowerKw: 11, status: 'Averiado' },
+            { id: 2, type: 'Tipo 2', maxPowerKw: 11, status: 'Averiado' }
+          ]
+        },
+        {
+          id: 'mad-08', name: 'Wenea Goya Mercado', operator: 'Wenea',
+          address: 'Calle de Alcalá 145', city: 'Madrid', lat: 40.4241, lng: -3.6754,
+          pricePerKwh: 0.42, tariffNote: 'Sin suscripción', idleFee: '0,05 €/min tras 60 min',
+          amenities: ['Parking', 'Cafetería', 'Aseos'],
+          connectors: [
+            { id: 1, type: 'CCS2', maxPowerKw: 50, status: 'Libre' },
+            { id: 2, type: 'CHAdeMO', maxPowerKw: 50, status: 'Ocupado' },
+            { id: 3, type: 'Tipo 2', maxPowerKw: 22, status: 'Libre' }
+          ]
+        },
+
+        // --- BARCELONA (8) ---
+        {
+          id: 'bcn-01', name: 'Diagonal Mar EV Hub', operator: 'Iberdrola',
+          address: 'Avinguda Diagonal 3', city: 'Barcelona', lat: 41.4096, lng: 2.2165,
+          pricePerKwh: 0.44, tariffNote: 'Sin suscripción', idleFee: '0,05 €/min tras 60 min',
+          amenities: ['Parking', 'Cafetería', 'Aseos', 'Techo'],
+          connectors: [
+            { id: 1, type: 'CCS2', maxPowerKw: 150, status: 'Libre' },
+            { id: 2, type: 'CCS2', maxPowerKw: 150, status: 'Libre' },
+            { id: 3, type: 'Tipo 2', maxPowerKw: 22, status: 'Ocupado' }
+          ]
+        },
+        {
+          id: 'bcn-02', name: 'Supercharger Glòries', operator: 'Tesla Supercharger',
+          address: 'Plaça de les Glòries Catalanes 18', city: 'Barcelona', lat: 41.4036, lng: 2.1874,
+          pricePerKwh: 0.38, tariffNote: 'Tarifa valle 0,32€', idleFee: '0,50 €/min al 100%',
+          amenities: ['Parking', '24h', 'Cafetería'],
+          connectors: [
+            { id: 1, type: 'CCS2', maxPowerKw: 250, status: 'Libre' },
+            { id: 2, type: 'CCS2', maxPowerKw: 250, status: 'Ocupado' },
+            { id: 3, type: 'CCS2', maxPowerKw: 250, status: 'Libre' },
+            { id: 4, type: 'CCS2', maxPowerKw: 250, status: 'Ocupado' }
+          ]
+        },
+        {
+          id: 'bcn-03', name: 'Endesa X Eixample', operator: 'Endesa X Way',
+          address: 'Carrer de Balmes 192', city: 'Barcelona', lat: 41.3965, lng: 2.1528,
+          pricePerKwh: 0.36, tariffNote: 'Pago con tarjeta', idleFee: 'Sin cargo 1h',
+          amenities: ['Parking', 'Techo'],
+          connectors: [
+            { id: 1, type: 'Tipo 2', maxPowerKw: 22, status: 'Libre' },
+            { id: 2, type: 'CCS2', maxPowerKw: 50, status: 'Ocupado' }
+          ]
+        },
+        {
+          id: 'bcn-04', name: 'Repsol Waylet Sants', operator: 'Repsol Waylet',
+          address: 'Carrer de Tarragona 108', city: 'Barcelona', lat: 41.3792, lng: 2.1449,
+          pricePerKwh: 0.52, tariffNote: 'Carga ultrarrápida', idleFee: '0,08 €/min tras 45 min',
+          amenities: ['24h', 'Cafetería', 'Aseos'],
+          connectors: [
+            { id: 1, type: 'CCS2', maxPowerKw: 350, status: 'Ocupado' },
+            { id: 2, type: 'CCS2', maxPowerKw: 150, status: 'Ocupado' }
+          ]
+        },
+        {
+          id: 'bcn-05', name: 'Zunder Gran Via 2', operator: 'Zunder',
+          address: 'Avinguda de la Granvia 75', city: 'Barcelona', lat: 41.3586, lng: 2.1292,
+          pricePerKwh: 0.49, tariffNote: 'Autocharge compatible', idleFee: '0,05 €/min tras 60 min',
+          amenities: ['Parking', 'Techo', 'Aseos'],
+          connectors: [
+            { id: 1, type: 'CCS2', maxPowerKw: 150, status: 'Libre' },
+            { id: 2, type: 'CHAdeMO', maxPowerKw: 50, status: 'Libre' },
+            { id: 3, type: 'Tipo 2', maxPowerKw: 22, status: 'Libre' }
+          ]
+        },
+        {
+          id: 'bcn-06', name: 'Ionity El Prat Access', operator: 'Ionity',
+          address: 'C-31 km 192', city: 'Barcelona', lat: 41.3450, lng: 2.1050,
+          pricePerKwh: 0.65, tariffNote: '0,39€ con suscripción', idleFee: 'Sin cargo extra',
+          amenities: ['24h', 'Cafetería', 'Aseos'],
+          connectors: [
+            { id: 1, type: 'CCS2', maxPowerKw: 350, status: 'Libre' },
+            { id: 2, type: 'CCS2', maxPowerKw: 350, status: 'Libre' }
+          ]
+        },
+        {
+          id: 'bcn-07', name: 'Allego Poblenou Tech', operator: 'Allego',
+          address: 'Carrer de Llull 112', city: 'Barcelona', lat: 41.3991, lng: 2.1965,
+          pricePerKwh: 0.59, tariffNote: 'Contactless sin app', idleFee: '0,10 €/min tras 45 min',
+          amenities: ['24h'],
+          connectors: [
+            { id: 1, type: 'CCS2', maxPowerKw: 150, status: 'Averiado' },
+            { id: 2, type: 'Tipo 2', maxPowerKw: 22, status: 'Averiado' }
+          ]
+        },
+        {
+          id: 'bcn-08', name: 'Acciona Moll de la Fusta', operator: 'Acciona Recarga',
+          address: 'Passeig de Colom 12', city: 'Barcelona', lat: 41.3788, lng: 2.1806,
+          pricePerKwh: 0.29, tariffNote: 'Tarifa municipal promo', idleFee: 'Gratis 90 min',
+          amenities: ['Parking', '24h'],
+          connectors: [
+            { id: 1, type: 'Tipo 2', maxPowerKw: 22, status: 'Libre' },
+            { id: 2, type: 'Tipo 2', maxPowerKw: 22, status: 'Ocupado' }
+          ]
+        },
+
+        // --- SALAMANCA (7) ---
+        {
+          id: 'sal-01', name: 'Estación Plaza de España', operator: 'Iberdrola',
+          address: 'Plaza de España 12', city: 'Salamanca', lat: 40.9708, lng: -5.6612,
+          pricePerKwh: 0.39, tariffNote: 'Sin suscripción', idleFee: '0,04 €/min tras 60 min',
+          amenities: ['Parking', '24h', 'Cafetería'],
+          connectors: [
+            { id: 1, type: 'CCS2', maxPowerKw: 150, status: 'Libre' },
+            { id: 2, type: 'CCS2', maxPowerKw: 150, status: 'Libre' },
+            { id: 3, type: 'Tipo 2', maxPowerKw: 22, status: 'Ocupado' }
+          ]
+        },
+        {
+          id: 'sal-02', name: 'Repsol Waylet María Auxiliadora', operator: 'Repsol Waylet',
+          address: 'Av. de María Auxiliadora 78', city: 'Salamanca', lat: 40.9762, lng: -5.6548,
+          pricePerKwh: 0.45, tariffNote: 'Descuento Waylet', idleFee: '0,06 €/min tras 45 min',
+          amenities: ['Cafetería', 'Aseos', '24h'],
+          connectors: [
+            { id: 1, type: 'CCS2', maxPowerKw: 150, status: 'Ocupado' },
+            { id: 2, type: 'CCS2', maxPowerKw: 50, status: 'Libre' },
+            { id: 3, type: 'CHAdeMO', maxPowerKw: 50, status: 'Libre' }
+          ]
+        },
+        {
+          id: 'sal-03', name: 'Endesa X El Corte Inglés', operator: 'Endesa X Way',
+          address: 'Calle de María Auxiliadora 71', city: 'Salamanca', lat: 40.9746, lng: -5.6565,
+          pricePerKwh: 0.34, tariffNote: 'Tarifa estándar', idleFee: 'Gratis 2h',
+          amenities: ['Parking', 'Techo', 'Cafetería', 'Aseos'],
+          connectors: [
+            { id: 1, type: 'Tipo 2', maxPowerKw: 22, status: 'Libre' },
+            { id: 2, type: 'Tipo 2', maxPowerKw: 22, status: 'Libre' },
+            { id: 3, type: 'CCS2', maxPowerKw: 50, status: 'Ocupado' }
+          ]
+        },
+        {
+          id: 'sal-04', name: 'Zunder Ruta de la Plata A-66', operator: 'Zunder',
+          address: 'Ctra. de Zamora km 335', city: 'Salamanca', lat: 40.9854, lng: -5.6761,
+          pricePerKwh: 0.47, tariffNote: 'Plug & Charge', idleFee: '0,05 €/min tras 60 min',
+          amenities: ['24h', 'Techo', 'Cafetería'],
+          connectors: [
+            { id: 1, type: 'CCS2', maxPowerKw: 350, status: 'Libre' },
+            { id: 2, type: 'CCS2', maxPowerKw: 350, status: 'Libre' },
+            { id: 3, type: 'CCS2', maxPowerKw: 150, status: 'Reservado' }
+          ]
+        },
+        {
+          id: 'sal-05', name: 'Wenea Hospital Universitario', operator: 'Wenea',
+          address: 'Paseo de San Vicente 182', city: 'Salamanca', lat: 40.9631, lng: -5.6752,
+          pricePerKwh: 0.38, tariffNote: 'Sin cuota mensual', idleFee: '0,04 €/min tras 90 min',
+          amenities: ['Parking', '24h'],
+          connectors: [
+            { id: 1, type: 'Tipo 2', maxPowerKw: 22, status: 'Ocupado' },
+            { id: 2, type: 'Tipo 2', maxPowerKw: 22, status: 'Ocupado' }
+          ]
+        },
+        {
+          id: 'sal-06', name: 'Acciona Campus Unamuno', operator: 'Acciona Recarga',
+          address: 'Calle Donantes de Sangre s/n', city: 'Salamanca', lat: 40.9655, lng: -5.6708,
+          pricePerKwh: 0.25, tariffNote: 'Tarifa reducida universitaria', idleFee: 'Sin cargo',
+          amenities: ['Parking'],
+          connectors: [
+            { id: 1, type: 'Tipo 2', maxPowerKw: 11, status: 'Libre' },
+            { id: 2, type: 'Tipo 2', maxPowerKw: 11, status: 'Libre' }
+          ]
+        },
+        {
+          id: 'sal-07', name: 'Supercharger Salamanca Sur', operator: 'Tesla Supercharger',
+          address: 'Av. de los Maristas 20', city: 'Salamanca', lat: 40.9589, lng: -5.6615,
+          pricePerKwh: 0.39, tariffNote: 'Abierto a otros EV', idleFee: '0,50 €/min al 100%',
+          amenities: ['Parking', '24h'],
+          connectors: [
+            { id: 1, type: 'CCS2', maxPowerKw: 250, status: 'Averiado' },
+            { id: 2, type: 'CCS2', maxPowerKw: 250, status: 'Libre' }
+          ]
+        },
+
+        // --- VALENCIA (6) ---
+        {
+          id: 'vlc-01', name: 'Hub Ciudad de las Artes', operator: 'Iberdrola',
+          address: 'Av. del Professor López Piñero 14', city: 'Valencia', lat: 39.4561, lng: -0.3545,
+          pricePerKwh: 0.43, tariffNote: 'Sin suscripción', idleFee: '0,05 €/min tras 60 min',
+          amenities: ['Parking', 'Techo', 'Cafetería', 'Aseos'],
+          connectors: [
+            { id: 1, type: 'CCS2', maxPowerKw: 150, status: 'Libre' },
+            { id: 2, type: 'CCS2', maxPowerKw: 150, status: 'Ocupado' },
+            { id: 3, type: 'Tipo 2', maxPowerKw: 22, status: 'Libre' }
+          ]
+        },
+        {
+          id: 'vlc-02', name: 'Supercharger Campanar', operator: 'Tesla Supercharger',
+          address: 'Av. de Pío XII 51', city: 'Valencia', lat: 39.4805, lng: -0.3958,
+          pricePerKwh: 0.37, tariffNote: 'Tarifa valle 0,31€', idleFee: '0,50 €/min al 100%',
+          amenities: ['Parking', '24h', 'Cafetería'],
+          connectors: [
+            { id: 1, type: 'CCS2', maxPowerKw: 250, status: 'Libre' },
+            { id: 2, type: 'CCS2', maxPowerKw: 250, status: 'Libre' },
+            { id: 3, type: 'CCS2', maxPowerKw: 250, status: 'Libre' }
+          ]
+        },
+        {
+          id: 'vlc-03', name: 'Repsol Waylet Puerto', operator: 'Repsol Waylet',
+          address: 'Av. de les Balears 64', city: 'Valencia', lat: 39.4628, lng: -0.3422,
+          pricePerKwh: 0.50, tariffNote: 'Pago con Waylet o tarjeta', idleFee: '0,07 €/min tras 45 min',
+          amenities: ['24h', 'Cafetería', 'Aseos'],
+          connectors: [
+            { id: 1, type: 'CCS2', maxPowerKw: 350, status: 'Ocupado' },
+            { id: 2, type: 'CHAdeMO', maxPowerKw: 50, status: 'Libre' }
+          ]
+        },
+        {
+          id: 'vlc-04', name: 'Endesa X Colón Centro', operator: 'Endesa X Way',
+          address: 'Carrer de Colón 42', city: 'Valencia', lat: 39.4682, lng: -0.3712,
+          pricePerKwh: 0.35, tariffNote: 'Sin cuota mensual', idleFee: 'Gratis 2h',
+          amenities: ['Parking', 'Techo'],
+          connectors: [
+            { id: 1, type: 'Tipo 2', maxPowerKw: 22, status: 'Ocupado' },
+            { id: 2, type: 'Tipo 2', maxPowerKw: 22, status: 'Ocupado' }
+          ]
+        },
+        {
+          id: 'vlc-05', name: 'Zunder V-30 Quart', operator: 'Zunder',
+          address: 'Autovía V-30 km 9', city: 'Valencia', lat: 39.4754, lng: -0.4150,
+          pricePerKwh: 0.54, tariffNote: 'Plug & Charge', idleFee: '0,05 €/min tras 60 min',
+          amenities: ['24h', 'Techo'],
+          connectors: [
+            { id: 1, type: 'CCS2', maxPowerKw: 350, status: 'Libre' },
+            { id: 2, type: 'CCS2', maxPowerKw: 150, status: 'Libre' }
+          ]
+        },
+        {
+          id: 'vlc-06', name: 'Wenea Ruzafa Market', operator: 'Wenea',
+          address: 'Carrer de Cuba 28', city: 'Valencia', lat: 39.4622, lng: -0.3749,
+          pricePerKwh: 0.41, tariffNote: 'Energía verde certificada', idleFee: '0,04 €/min tras 60 min',
+          amenities: ['Parking', 'Cafetería'],
+          connectors: [
+            { id: 1, type: 'CCS2', maxPowerKw: 50, status: 'Averiado' },
+            { id: 2, type: 'Tipo 2', maxPowerKw: 22, status: 'Averiado' }
+          ]
+        },
+
+        // --- SEVILLA (7) ---
+        {
+          id: 'svq-01', name: 'Nervión Plaza Hub', operator: 'Iberdrola',
+          address: 'Av. de Luis de Morales 3', city: 'Sevilla', lat: 37.3865, lng: -5.9722,
+          pricePerKwh: 0.42, tariffNote: 'Sin suscripción', idleFee: '0,05 €/min tras 60 min',
+          amenities: ['Parking', 'Techo', 'Cafetería', 'Aseos'],
+          connectors: [
+            { id: 1, type: 'CCS2', maxPowerKw: 150, status: 'Libre' },
+            { id: 2, type: 'CCS2', maxPowerKw: 150, status: 'Libre' },
+            { id: 3, type: 'Tipo 2', maxPowerKw: 22, status: 'Ocupado' }
+          ]
+        },
+        {
+          id: 'svq-02', name: 'Endesa X Cartuja Tech', operator: 'Endesa X Way',
+          address: 'Av. de Américo Vespucio 5', city: 'Sevilla', lat: 37.4052, lng: -6.0061,
+          pricePerKwh: 0.33, tariffNote: 'Tarifa Pay per Use', idleFee: 'Gratis 2h',
+          amenities: ['Parking', '24h'],
+          connectors: [
+            { id: 1, type: 'CCS2', maxPowerKw: 150, status: 'Libre' },
+            { id: 2, type: 'Tipo 2', maxPowerKw: 22, status: 'Libre' },
+            { id: 3, type: 'Tipo 2', maxPowerKw: 22, status: 'Libre' }
+          ]
+        },
+        {
+          id: 'svq-03', name: 'Repsol Waylet Santa Justa', operator: 'Repsol Waylet',
+          address: 'Av. de Kansas City 32', city: 'Sevilla', lat: 37.3924, lng: -5.9756,
+          pricePerKwh: 0.48, tariffNote: 'Descuento Waylet', idleFee: '0,08 €/min tras 45 min',
+          amenities: ['24h', 'Cafetería', 'Aseos'],
+          connectors: [
+            { id: 1, type: 'CCS2', maxPowerKw: 350, status: 'Ocupado' },
+            { id: 2, type: 'CCS2', maxPowerKw: 150, status: 'Ocupado' },
+            { id: 3, type: 'CHAdeMO', maxPowerKw: 50, status: 'Libre' }
+          ]
+        },
+        {
+          id: 'svq-04', name: 'Supercharger Lagoh', operator: 'Tesla Supercharger',
+          address: 'Av. de Palmas Altas 1', city: 'Sevilla', lat: 37.3422, lng: -5.9896,
+          pricePerKwh: 0.38, tariffNote: 'Abierto a todos los EV', idleFee: '0,50 €/min al 100%',
+          amenities: ['Parking', 'Techo', 'Cafetería'],
+          connectors: [
+            { id: 1, type: 'CCS2', maxPowerKw: 250, status: 'Libre' },
+            { id: 2, type: 'CCS2', maxPowerKw: 250, status: 'Libre' },
+            { id: 3, type: 'CCS2', maxPowerKw: 250, status: 'Ocupado' }
+          ]
+        },
+        {
+          id: 'svq-05', name: 'Zunder Triana Puente', operator: 'Zunder',
+          address: 'Calle Pagés del Corro 98', city: 'Sevilla', lat: 37.3812, lng: -6.0042,
+          pricePerKwh: 0.51, tariffNote: 'Autocharge compatible', idleFee: '0,06 €/min tras 60 min',
+          amenities: ['Parking', '24h'],
+          connectors: [
+            { id: 1, type: 'CCS2', maxPowerKw: 150, status: 'Ocupado' },
+            { id: 2, type: 'Tipo 2', maxPowerKw: 22, status: 'Ocupado' }
+          ]
+        },
+        {
+          id: 'svq-06', name: 'Ionity SE-30 Sur', operator: 'Ionity',
+          address: 'SE-30 km 8', city: 'Sevilla', lat: 37.3720, lng: -5.9480,
+          pricePerKwh: 0.65, tariffNote: '0,39€ con Passport', idleFee: 'Sin cargo extra',
+          amenities: ['24h', 'Cafetería', 'Aseos'],
+          connectors: [
+            { id: 1, type: 'CCS2', maxPowerKw: 350, status: 'Libre' },
+            { id: 2, type: 'CCS2', maxPowerKw: 350, status: 'Libre' }
+          ]
+        },
+        {
+          id: 'svq-07', name: 'Acciona Prado San Sebastián', operator: 'Acciona Recarga',
+          address: 'Av. del Cid 1', city: 'Sevilla', lat: 37.3796, lng: -5.9866,
+          pricePerKwh: 0.28, tariffNote: 'Energía 100% renovable', idleFee: 'Sin cargo 90 min',
+          amenities: ['Parking'],
+          connectors: [
+            { id: 1, type: 'Tipo 2', maxPowerKw: 22, status: 'Libre' },
+            { id: 2, type: 'Tipo 2', maxPowerKw: 22, status: 'Reservado' }
+          ]
+        }
+      ];
+
+      return raw.map(s => ({ ...s, lastUpdated: now }));
+    }
+
+    // =========================================================================
+    // APP STATE
+    // =========================================================================
+    const state = {
+      isDemo: true,
+      apiConfig: { url: '', headerName: '', headerValue: '' },
+      stations: buildSimulatedStations(),
+      filtered: [],
+      selectedId: null,
+      center: { lat: 40.4168, lng: -3.7038, label: 'Madrid' },
+      userLocation: null,
+      favorites: JSON.parse(localStorage.getItem('cargamapa_favs') || '[]'),
+      filters: {
+        search: '',
+        status: 'all', // 'all' | 'available'
+        connector: 'all', // 'all' | 'CCS2' | 'Tipo 2' | 'CHAdeMO'
+        minPower: 0,
+        maxPrice: 0.90,
+        sort: 'distance', // 'distance' | 'price' | 'power'
+        favoritesOnly: false
+      },
+      mobileView: 'list' // 'list' | 'map'
+    };
+
+    let map, tileLayer, markersLayer, userMarker;
+
+    // =========================================================================
+    // HELPERS: DISTANCE, STATUS, FORMATTING
+    // =========================================================================
+    function haversineKm(lat1, lon1, lat2, lon2) {
+      const R = 6371;
+      const toRad = d => (d * Math.PI) / 180;
+      const dLat = toRad(lat2 - lat1);
+      const dLon = toRad(lon2 - lon1);
+      const a = Math.sin(dLat / 2) ** 2 +
+                Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) ** 2;
+      return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+    }
+
+    function computeStationMeta(station) {
+      const conns = station.connectors || [];
+      const total = conns.length;
+      const free = conns.filter(c => c.status === 'Libre').length;
+      const broken = conns.filter(c => c.status === 'Averiado').length;
+      const maxPowerKw = conns.reduce((m, c) => Math.max(m, Number(c.maxPowerKw) || 0), 0);
+
+      let status = 'offline';
+      let statusLabel = 'Fuera de servicio';
+      let badgeClass = 'bg-slate-200 text-slate-700 dark:bg-slate-700 dark:text-slate-300';
+      let markerBg = '#64748b';
+
+      if (total > 0 && broken < total) {
+        if (free === total) {
+          status = 'available';
+          statusLabel = 'Libre';
+          badgeClass = 'bg-emerald-100 text-emerald-800 dark:bg-emerald-500/20 dark:text-emerald-300';
+          markerBg = '#10b981';
+        } else if (free > 0) {
+          status = 'partial';
+          statusLabel = 'Parcial';
+          badgeClass = 'bg-amber-100 text-amber-800 dark:bg-amber-500/20 dark:text-amber-300';
+          markerBg = '#f59e0b';
+        } else {
+          status = 'occupied';
+          statusLabel = 'Ocupado';
+          badgeClass = 'bg-rose-100 text-rose-800 dark:bg-rose-500/20 dark:text-rose-300';
+          markerBg = '#f43f5e';
+        }
+      }
+
+      const distanceKm = haversineKm(state.center.lat, state.center.lng, station.lat, station.lng);
+      return { total, free, maxPowerKw, status, statusLabel, badgeClass, markerBg, distanceKm };
+    }
+
+    function formatPrice(val) {
+      return `€${Number(val).toFixed(2)}`;
+    }
+
+    function formatTime(iso) {
+      if (!iso) return '—';
+      const d = new Date(iso);
+      return d.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+    }
+
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toastContainer');
+      const el = document.createElement('div');
+      const styles = {
+        info: 'bg-slate-900 text-white dark:bg-slate-800 border-slate-700',
+        success: 'bg-emerald-600 text-white border-emerald-500',
+        warning: 'bg-amber-500 text-white border-amber-400',
+        error: 'bg-rose-600 text-white border-rose-500'
+      };
+      el.className = `pointer-events-auto px-4 py-2.5 rounded-xl shadow-xl border text-xs sm:text-sm font-medium flex items-center gap-2 transition-all duration-300 translate-y-2 opacity-0 ${styles[type] || styles.info}`;
+      el.textContent = message;
+      container.appendChild(el);
+      requestAnimationFrame(() => el.classList.remove('translate-y-2', 'opacity-0'));
+      setTimeout(() => {
+        el.classList.add('opacity-0', 'translate-y-1');
+        setTimeout(() => el.remove(), 300);
+      }, 3200);
+    }
+
+    // =========================================================================
+    // INITIALIZATION
+    // =========================================================================
+    function initTheme() {
+      const saved = localStorage.getItem('cargamapa_theme');
+      if (saved === 'dark' || (!saved && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
+        document.documentElement.classList.add('dark');
+      } else {
+        document.documentElement.classList.remove('dark');
+      }
+    }
+
+    function toggleTheme() {
+      const isDark = document.documentElement.classList.toggle('dark');
+      localStorage.setItem('cargamapa_theme', isDark ? 'dark' : 'light');
+      updateMapTiles();
+    }
+
+    function updateMapTiles() {
+      if (!map) return;
+      const isDark = document.documentElement.classList.contains('dark');
+      const url = isDark
+        ? 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png'
+        : 'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png';
+      if (tileLayer) map.removeLayer(tileLayer);
+      tileLayer = L.tileLayer(url, {
+        attribution: '&copy; OpenStreetMap &copy; CARTO',
+        subdomains: 'abcd',
+        maxZoom: 19
+      }).addTo(map);
+    }
+
+    function initMap() {
+      map = L.map('map', { zoomControl: false }).setView([state.center.lat, state.center.lng], 13);
+      L.control.zoom({ position: 'bottomright' }).addTo(map);
+      updateMapTiles();
+      markersLayer = L.layerGroup().addTo(map);
+    }
+
+    function renderCityPills() {
+      const container = document.getElementById('cityPills');
+      container.innerHTML = CITIES.map(c => {
+        const active = state.center.label === c.name;
+        return `<button onclick="selectCity('${c.id}')"
+          class="shrink-0 px-3 py-1.5 rounded-full text-xs font-semibold transition border ${
+            active
+              ? 'bg-slate-900 text-white border-slate-900 dark:bg-emerald-600 dark:border-emerald-600'
+              : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-100 dark:bg-slate-800 dark:text-slate-200 dark:border-slate-700 dark:hover:bg-slate-700'
+          }">${c.name}</button>`;
+      }).join('');
+    }
+
+    function selectCity(cityId) {
+      const city = CITIES.find(c => c.id === cityId);
+      if (!city) return;
+      state.center = { lat: city.lat, lng: city.lng, label: city.name };
+      map.flyTo([city.lat, city.lng], city.zoom, { duration: 0.9 });
+      renderCityPills();
+      applyFiltersAndRender();
+      if (window.innerWidth < 1024 && state.mobileView === 'list') {
+        // stay on list or let user switch; keep clean
+      }
+    }
+
+    function useGeolocation() {
+      if (!navigator.geolocation) {
+        showToast('Tu navegador no soporta geolocalización.', 'warning');
+        return;
+      }
+      showToast('Obteniendo tu ubicación actual...', 'info');
+      navigator.geolocation.getCurrentPosition(
+        pos => {
+          const { latitude: lat, longitude: lng } = pos.coords;
+          state.userLocation = { lat, lng };
+          state.center = { lat, lng, label: 'Mi ubicación' };
+
+          if (userMarker) map.removeLayer(userMarker);
+          userMarker = L.marker([lat, lng], {
+            icon: L.divIcon({
+              className: '',
+              html: '<div class="user-location-dot"></div>',
+              iconSize: [16, 16],
+              iconAnchor: [8, 8]
+            })
+          }).addTo(map);
+
+          map.flyTo([lat, lng], 13, { duration: 1.0 });
+          renderCityPills();
+          applyFiltersAndRender();
+          showToast('Ubicación actualizada. Ordenando por más cercanos.', 'success');
+        },
+        err => {
+          let msg = 'No se pudo obtener tu ubicación.';
+          if (err.code === 1) msg = 'Permiso de ubicación denegado. Usa los botones de ciudad.';
+          showToast(msg, 'warning');
+        },
+        { enableHighAccuracy: true, timeout: 8000 }
+      );
+    }
+
+    // =========================================================================
+    // FILTERING, SORTING & RENDERING
+    // =========================================================================
+    function applyFiltersAndRender() {
+      const f = state.filters;
+      const q = f.search.trim().toLowerCase();
+
+      const enriched = state.stations.map(s => ({
+        ...s,
+        meta: computeStationMeta(s)
+      }));
+
+      state.filtered = enriched.filter(s => {
+        if (f.favoritesOnly && !state.favorites.includes(s.id)) return false;
+        if (f.status === 'available' && s.meta.free === 0) return false;
+        if (f.connector !== 'all' && !s.connectors.some(c => c.type === f.connector)) return false;
+        if (f.minPower > 0 && s.meta.maxPowerKw < f.minPower) return false;
+        if (Number(s.pricePerKwh) > f.maxPrice + 0.0001) return false;
+        if (q) {
+          const hay = `${s.name} ${s.operator} ${s.address} ${s.city}`.toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      });
+
+      state.filtered.sort((a, b) => {
+        if (f.sort === 'price') return a.pricePerKwh - b.pricePerKwh || a.meta.distanceKm - b.meta.distanceKm;
+        if (f.sort === 'power') return b.meta.maxPowerKw - a.meta.maxPowerKw || a.meta.distanceKm - b.meta.distanceKm;
+        return a.meta.distanceKm - b.meta.distanceKm;
+      });
+
+      updateFilterChipsUI();
+      renderSummary();
+      renderStationList();
+      renderMarkers();
+      lucide.createIcons();
+    }
+
+    function updateFilterChipsUI() {
+      const f = state.filters;
+      document.querySelectorAll('.status-filter-btn').forEach(btn => {
+        const active = btn.dataset.status === f.status;
+        btn.className = `status-filter-btn flex-1 py-1.5 px-2.5 rounded-lg text-xs font-semibold transition ${
+          active ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-sm' : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+        }`;
+      });
+      document.querySelectorAll('.conn-filter-btn').forEach(btn => {
+        const active = btn.dataset.connector === f.connector;
+        btn.className = `conn-filter-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold transition ${
+          active ? 'bg-emerald-600 text-white shadow-sm' : 'bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300'
+        }`;
+      });
+      document.querySelectorAll('.power-filter-btn').forEach(btn => {
+        const active = Number(btn.dataset.power) === f.minPower;
+        btn.className = `power-filter-btn flex-1 py-1.5 px-2 rounded-lg text-xs font-semibold transition ${
+          active ? 'bg-slate-900 dark:bg-emerald-600 text-white shadow-sm' : 'bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300'
+        }`;
+      });
+
+      let count = 0;
+      if (f.status !== 'all') count++;
+      if (f.connector !== 'all') count++;
+      if (f.minPower > 0) count++;
+      if (f.maxPrice < 0.90) count++;
+      if (f.favoritesOnly) count++;
+      const badge = document.getElementById('activeFilterCount');
+      badge.textContent = count;
+      badge.classList.toggle('hidden', count === 0);
+
+      const favBtn = document.getElementById('favOnlyBtn');
+      favBtn.classList.toggle('text-amber-500', f.favoritesOnly);
+    }
+
+    function renderSummary() {
+      const list = state.filtered;
+      document.getElementById('summaryCount').textContent = list.length;
+      if (list.length === 0) {
+        document.getElementById('summaryCheapest').textContent = '—';
+        document.getElementById('summaryAvailable').textContent = '0';
+      } else {
+        const cheapest = Math.min(...list.map(s => s.pricePerKwh));
+        const totalAvail = list.reduce((sum, s) => sum + s.meta.free, 0);
+        document.getElementById('summaryCheapest').textContent = `${cheapest.toFixed(2)}€`;
+        document.getElementById('summaryAvailable').textContent = totalAvail;
+      }
+      const latest = state.stations[0]?.lastUpdated;
+      document.getElementById('lastUpdatedLabel').textContent = `Actualizado: ${formatTime(latest)}`;
+    }
+
+    function renderStationList() {
+      const container = document.getElementById('stationList');
+      if (state.filtered.length === 0) {
+        container.innerHTML = `
+          <div class="flex flex-col items-center justify-center text-center py-14 px-6">
+            <div class="w-12 h-12 rounded-2xl bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-slate-400 mb-3">
+              <i data-lucide="search-x" class="w-6 h-6"></i>
+            </div>
+            <h3 class="font-bold text-sm text-slate-800 dark:text-slate-200">No hay estaciones con esos filtros</h3>
+            <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">Prueba a subir el precio máximo o ampliar los tipos de conector.</p>
+            <button onclick="resetFilters()" class="mt-4 px-4 py-2 rounded-xl bg-emerald-600 text-white text-xs font-semibold hover:bg-emerald-500 transition">Limpiar filtros</button>
+          </div>`;
+        return;
+      }
+
+      container.innerHTML = state.filtered.map(s => {
+        const isSel = state.selectedId === s.id;
+        const isFav = state.favorites.includes(s.id);
+        const opClass = OPERATOR_COLORS[s.operator] || 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300';
+        const connTypes = [...new Set(s.connectors.map(c => c.type))].join(' · ');
+
+        return `
+          <article onclick="selectStation('${s.id}', true)"
+            class="group cursor-pointer rounded-2xl p-3.5 border transition-all duration-200 ${
+              isSel
+                ? 'bg-emerald-50/70 dark:bg-emerald-500/10 border-emerald-500 shadow-sm'
+                : 'bg-white dark:bg-slate-800/60 border-slate-200/80 dark:border-slate-700/70 hover:border-slate-300 dark:hover:border-slate-600 hover:shadow-md'
+            }">
+            <div class="flex items-start justify-between gap-2">
+              <div class="min-w-0">
+                <div class="flex items-center gap-1.5 flex-wrap mb-1">
+                  <span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${opClass}">${s.operator}</span>
+                  <span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${s.meta.badgeClass}">
+                    ${s.meta.free}/${s.meta.total} libres · ${s.meta.statusLabel}
+                  </span>
+                </div>
+                <h3 class="font-bold text-sm text-slate-900 dark:text-white truncate">${s.name}</h3>
+                <p class="text-xs text-slate-500 dark:text-slate-400 truncate mt-0.5">${s.address} · ${s.city}</p>
+              </div>
+              <button onclick="event.stopPropagation(); toggleFavorite('${s.id}')" title="Favorito"
+                class="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-700 transition shrink-0 ${isFav ? 'text-amber-500' : 'text-slate-300 dark:text-slate-600'}">
+                <i data-lucide="star" class="w-4 h-4 ${isFav ? 'fill-current' : ''}"></i>
+              </button>
+            </div>
+
+            <div class="flex items-end justify-between mt-3 pt-2.5 border-t border-slate-100 dark:border-slate-700/60">
+              <div class="flex items-center gap-3 text-xs text-slate-600 dark:text-slate-300">
+                <span class="inline-flex items-center gap-1 font-semibold">
+                  <i data-lucide="navigation" class="w-3.5 h-3.5 text-slate-400"></i>
+                  ${s.meta.distanceKm.toFixed(1)} km
+                </span>
+                <span class="inline-flex items-center gap-1 font-semibold">
+                  <i data-lucide="zap" class="w-3.5 h-3.5 text-emerald-500"></i>
+                  ${s.meta.maxPowerKw} kW
+                </span>
+                <span class="hidden sm:inline text-[11px] text-slate-400">${connTypes}</span>
+              </div>
+              <div class="text-right leading-none">
+                <span class="text-base font-extrabold text-slate-900 dark:text-white">${formatPrice(s.pricePerKwh)}</span>
+                <span class="text-[10px] font-medium text-slate-500 dark:text-slate-400">/kWh</span>
+              </div>
+            </div>
+          </article>`;
+      }).join('');
+    }
+
+    function renderMarkers() {
+      markersLayer.clearLayers();
+      state.filtered.forEach(s => {
+        const isSel = state.selectedId === s.id;
+        const html = `
+          <div class="ev-marker-wrapper">
+            <div class="ev-marker-pill ${isSel ? 'active-marker' : ''}" style="background:${s.meta.markerBg}; color:#ffffff;">
+              <span>${formatPrice(s.pricePerKwh)}</span>
+            </div>
+          </div>`;
+
+        const marker = L.marker([s.lat, s.lng], {
+          icon: L.divIcon({
+            className: '',
+            html,
+            iconSize: [58, 26],
+            iconAnchor: [29, 13]
+          }),
+          zIndexOffset: isSel ? 1000 : 0
+        });
+        marker.on('click', () => selectStation(s.id, false));
+        markersLayer.addLayer(marker);
+      });
+    }
+
+    function selectStation(id, fromList = false) {
+      state.selectedId = id;
+      const station = state.filtered.find(s => s.id === id) || state.stations.map(x => ({ ...x, meta: computeStationMeta(x) })).find(x => x.id === id);
+      if (!station) return;
+
+      if (fromList && window.innerWidth < 1024) {
+        setMobileView('map');
+      }
+
+      map.flyTo([station.lat, station.lng], Math.max(map.getZoom(), 14), { duration: 0.7 });
+      renderStationList();
+      renderMarkers();
+      renderDetailPanel(station);
+      lucide.createIcons();
+    }
+
+    function closeDetailPanel() {
+      state.selectedId = null;
+      document.getElementById('detailPanel').classList.add('hidden');
+      renderStationList();
+      renderMarkers();
+    }
+
+    function renderDetailPanel(s) {
+      const panel = document.getElementById('detailPanel');
+      const isFav = state.favorites.includes(s.id);
+      const opClass = OPERATOR_COLORS[s.operator] || 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300';
+      const mapsUrl = `https://www.google.com/maps/dir/?api=1&destination=${s.lat},${s.lng}`;
+
+      const connectorsHtml = s.connectors.map(c => {
+        const badge = c.status === 'Libre'
+          ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-500/20 dark:text-emerald-300'
+          : c.status === 'Ocupado'
+            ? 'bg-rose-100 text-rose-800 dark:bg-rose-500/20 dark:text-rose-300'
+            : c.status === 'Reservado'
+              ? 'bg-amber-100 text-amber-800 dark:bg-amber-500/20 dark:text-amber-300'
+              : 'bg-slate-200 text-slate-600 dark:bg-slate-700 dark:text-slate-300';
+        return `
+          <div class="flex items-center justify-between px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200/70 dark:border-slate-700/60">
+            <div class="flex items-center gap-2.5">
+              <span class="w-6 h-6 rounded-lg bg-white dark:bg-slate-700 border border-slate-200 dark:border-slate-600 text-[11px] font-bold flex items-center justify-center">#${c.id}</span>
+              <div>
+                <div class="text-xs font-bold text-slate-900 dark:text-white">${c.type}</div>
+                <div class="text-[11px] text-slate-500 dark:text-slate-400">Hasta ${c.maxPowerKw} kW</div>
+              </div>
+            </div>
+            <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold ${badge}">${c.status}</span>
+          </div>`;
+      }).join('');
+
+      const amenitiesHtml = (s.amenities || []).map(a =>
+        `<span class="px-2 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-[11px] font-medium text-slate-600 dark:text-slate-300">${a}</span>`
+      ).join('');
+
+      panel.innerHTML = `
+        <div class="px-4 py-3.5 border-b border-slate-100 dark:border-slate-800 flex items-start justify-between gap-2 bg-slate-50/70 dark:bg-slate-900">
+          <div class="min-w-0">
+            <div class="flex items-center gap-1.5 flex-wrap mb-1">
+              <span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${opClass}">${s.operator}</span>
+              <span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${s.meta.badgeClass}">${s.meta.free}/${s.meta.total} libres</span>
+            </div>
+            <h3 class="font-extrabold text-base text-slate-900 dark:text-white leading-tight">${s.name}</h3>
+            <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">${s.address}, ${s.city} · ${s.meta.distanceKm.toFixed(1)} km</p>
+          </div>
+          <div class="flex items-center gap-1 shrink-0">
+            <button onclick="toggleFavorite('${s.id}')" class="p-1.5 rounded-lg hover:bg-slate-200/70 dark:hover:bg-slate-800 ${isFav ? 'text-amber-500' : 'text-slate-400'}">
+              <i data-lucide="star" class="w-4 h-4 ${isFav ? 'fill-current' : ''}"></i>
+            </button>
+            <button onclick="closeDetailPanel()" class="p-1.5 rounded-lg hover:bg-slate-200/70 dark:hover:bg-slate-800 text-slate-400">
+              <i data-lucide="x" class="w-4 h-4"></i>
+            </button>
+          </div>
+        </div>
+
+        <div class="p-4 overflow-y-auto custom-scroll space-y-4">
+          <!-- Pricing Box -->
+          <div class="p-3 rounded-xl bg-emerald-50/80 dark:bg-emerald-500/10 border border-emerald-200/80 dark:border-emerald-500/30 flex items-center justify-between gap-2">
+            <div>
+              <div class="text-[11px] font-semibold text-emerald-800 dark:text-emerald-300 uppercase tracking-wider">Tarifa ${state.isDemo ? 'simulada' : 'actual'}</div>
+              <div class="text-xs text-emerald-700/80 dark:text-emerald-200/80 mt-0.5">${s.tariffNote || 'Sin suscripción'} · ${s.idleFee || 'Sin cargo extra'}</div>
+            </div>
+            <div class="text-right shrink-0">
+              <div class="text-xl font-extrabold text-emerald-700 dark:text-emerald-300">${formatPrice(s.pricePerKwh)}</div>
+              <div class="text-[10px] font-semibold text-emerald-600/80 dark:text-emerald-400/80">/kWh</div>
+            </div>
+          </div>
+
+          <!-- Connectors List -->
+          <div>
+            <h4 class="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-2">Conectores (${s.connectors.length})</h4>
+            <div class="space-y-2">${connectorsHtml}</div>
+          </div>
+
+          <!-- Amenities -->
+          ${amenitiesHtml ? `
+          <div>
+            <h4 class="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-2">Servicios</h4>
+            <div class="flex flex-wrap gap-1.5">${amenitiesHtml}</div>
+          </div>` : ''}
+
+          <div class="text-[11px] text-slate-400 flex items-center justify-between pt-1">
+            <span>Actualizado: ${formatTime(s.lastUpdated)}</span>
+            <span>${state.isDemo ? 'Datos simulados' : 'Datos en vivo (API)'}</span>
+          </div>
+        </div>
+
+        <div class="px-4 py-3 border-t border-slate-100 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900">
+          <a href="${mapsUrl}" target="_blank" rel="noopener noreferrer"
+            class="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-slate-900 dark:bg-emerald-600 hover:bg-slate-800 dark:hover:bg-emerald-500 text-white text-sm font-semibold shadow-sm transition">
+            <i data-lucide="external-link" class="w-4 h-4"></i>
+            Abrir ruta en Google Maps
+          </a>
+        </div>
+      `;
+      panel.classList.remove('hidden');
+    }
+
+    // =========================================================================
+    // FILTER HANDLERS & INTERACTIONS
+    // =========================================================================
+    function toggleFilters() {
+      document.getElementById('filterBar').classList.toggle('hidden');
+    }
+    function setStatusFilter(val) {
+      state.filters.status = val;
+      applyFiltersAndRender();
+    }
+    function setConnectorFilter(val) {
+      state.filters.connector = val;
+      applyFiltersAndRender();
+    }
+    function setPowerFilter(val) {
+      state.filters.minPower = Number(val);
+      applyFiltersAndRender();
+    }
+    function setSort(val) {
+      state.filters.sort = val;
+      applyFiltersAndRender();
+    }
+    function toggleFavoritesOnly() {
+      state.filters.favoritesOnly = !state.filters.favoritesOnly;
+      applyFiltersAndRender();
+    }
+    function toggleFavorite(id) {
+      const idx = state.favorites.indexOf(id);
+      if (idx === -1) {
+        state.favorites.push(id);
+        showToast('Añadido a favoritos', 'success');
+      } else {
+        state.favorites.splice(idx, 1);
+        showToast('Eliminado de favoritos', 'info');
+      }
+      localStorage.setItem('cargamapa_favs', JSON.stringify(state.favorites));
+      applyFiltersAndRender();
+      if (state.selectedId === id) {
+        const s = state.stations.map(x => ({ ...x, meta: computeStationMeta(x) })).find(x => x.id === id);
+        if (s) renderDetailPanel(s);
+        lucide.createIcons();
+      }
+    }
+    function resetFilters() {
+      state.filters = { search: '', status: 'all', connector: 'all', minPower: 0, maxPrice: 0.90, sort: 'distance', favoritesOnly: false };
+      document.getElementById('searchInputDesktop').value = '';
+      document.getElementById('searchInputMobile').value = '';
+      document.getElementById('maxPriceSlider').value = '0.90';
+      document.getElementById('maxPriceLabel').textContent = '0.90 €/kWh';
+      document.getElementById('sortSelect').value = 'distance';
+      applyFiltersAndRender();
+    }
+
+    // Mobile list / map toggle
+    function setMobileView(mode) {
+      state.mobileView = mode;
+      const sidebar = document.getElementById('sidebarPanel');
+      const mapSec = document.getElementById('mapSection');
+      const icon = document.getElementById('mobileViewIcon');
+      const text = document.getElementById('mobileViewText');
+
+      if (window.innerWidth >= 1024) {
+        sidebar.classList.remove('hidden');
+        mapSec.classList.remove('hidden');
+        setTimeout(() => map.invalidateSize(), 150);
+        return;
+      }
+
+      if (mode === 'map') {
+        sidebar.classList.add('hidden');
+        mapSec.classList.remove('hidden');
+        icon.setAttribute('data-lucide', 'list');
+        text.textContent = 'Ver lista';
+        setTimeout(() => map.invalidateSize(), 120);
+      } else {
+        sidebar.classList.remove('hidden');
+        mapSec.classList.add('hidden');
+        icon.setAttribute('data-lucide', 'map');
+        text.textContent = 'Ver mapa';
+      }
+      lucide.createIcons();
+    }
+
+    function toggleMobileView() {
+      setMobileView(state.mobileView === 'list' ? 'map' : 'list');
+    }
+
+    // Simulated polling refresh (or re-fetch real API)
+    async function refreshStations() {
+      const icon = document.getElementById('refreshIcon');
+      icon.classList.add('animate-spin');
+
+      if (!state.isDemo && state.apiConfig.url) {
+        await fetchFromProxy(state.apiConfig);
+        icon.classList.remove('animate-spin');
+        return;
+      }
+
+      setTimeout(() => {
+        const now = new Date().toISOString();
+        const pool = ['Libre', 'Libre', 'Ocupado', 'Reservado'];
+        state.stations = state.stations.map(s => {
+          const updatedConns = s.connectors.map(c => {
+            if (c.status === 'Averiado') return c;
+            if (Math.random() < 0.14) {
+              return { ...c, status: pool[Math.floor(Math.random() * pool.length)] };
+            }
+            return c;
+          });
+          return { ...s, connectors: updatedConns, lastUpdated: now };
+        });
+
+        applyFiltersAndRender();
+        if (state.selectedId) {
+          const s = state.stations.map(x => ({ ...x, meta: computeStationMeta(x) })).find(x => x.id === state.selectedId);
+          if (s) renderDetailPanel(s);
+          lucide.createIcons();
+        }
+        icon.classList.remove('animate-spin');
+        showToast('Estado simulado actualizado', 'success');
+      }, 450);
+    }
+
+    // =========================================================================
+    // API MODAL LOGIC (DEMO <-> LIVE PROXY)
+    // =========================================================================
+    function openApiModal() {
+      document.getElementById('apiModal').classList.remove('hidden');
+      lucide.createIcons();
+    }
+    function closeApiModal() {
+      document.getElementById('apiModal').classList.add('hidden');
+    }
+
+    function copySchema() {
+      const text = document.getElementById('jsonSchemaBlock').textContent;
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand('copy');
+        showToast('Esquema JSON copiado al portapapeles', 'success');
+      } catch {
+        showToast('No se pudo copiar automáticamente', 'warning');
+      }
+      document.body.removeChild(ta);
+    }
+
+    async function fetchFromProxy(config) {
+      try {
+        const headers = {};
+        if (config.headerName && config.headerValue) {
+          headers[config.headerName] = config.headerValue;
+        }
+        const res = await fetch(config.url, { headers });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+        if (!Array.isArray(data)) throw new Error('La respuesta no es un array JSON.');
+
+        const now = new Date().toISOString();
+        state.stations = data.map((s, i) => ({
+          id: s.id || `live-${i}`,
+          name: s.name || 'Estación sin nombre',
+          operator: s.operator || 'Operador',
+          address: s.address || '',
+          city: s.city || '',
+          lat: Number(s.lat),
+          lng: Number(s.lng),
+          pricePerKwh: Number(s.pricePerKwh ?? 0.45),
+          tariffNote: s.tariffNote || '',
+          idleFee: s.idleFee || '',
+          amenities: Array.isArray(s.amenities) ? s.amenities : [],
+          connectors: Array.isArray(s.connectors) ? s.connectors : [],
+          lastUpdated: s.lastUpdated || now
+        })).filter(s => !Number.isNaN(s.lat) && !Number.isNaN(s.lng));
+
+        state.isDemo = false;
+        state.apiConfig = { ...config };
+        updateModeBadge();
+        applyFiltersAndRender();
+        closeApiModal();
+        showToast(`Conectado: ${state.stations.length} estaciones cargadas desde tu API.`, 'success');
+      } catch (err) {
+        showToast(`Error al conectar con el proxy: ${err.message}`, 'error');
+      }
+    }
+
+    async function connectRealApi() {
+      const url = document.getElementById('apiUrlInput').value.trim();
+      const headerName = document.getElementById('apiHeaderName').value.trim();
+      const headerValue = document.getElementById('apiHeaderValue').value.trim();
+      if (!url) {
+        showToast('Introduce la URL de tu proxy JSON.', 'warning');
+        return;
+      }
+      const btn = document.getElementById('connectApiBtn');
+      btn.disabled = true;
+      btn.textContent = 'Conectando...';
+      await fetchFromProxy({ url, headerName, headerValue });
+      btn.disabled = false;
+      btn.textContent = 'Conectar y cargar datos';
+    }
+
+    function switchToDemoMode() {
+      state.isDemo = true;
+      state.apiConfig = { url: '', headerName: '', headerValue: '' };
+      state.stations = buildSimulatedStations();
+      updateModeBadge();
+      applyFiltersAndRender();
+      closeApiModal();
+      showToast('Has vuelto al modo demo con datos simulados.', 'info');
+    }
+
+    function updateModeBadge() {
+      const badge = document.getElementById('dataModeBadge');
+      const text = document.getElementById('dataModeBadgeText');
+      if (state.isDemo) {
+        badge.className = 'inline-flex items-center gap-1.5 text-[11px] font-medium px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 dark:bg-amber-500/15 dark:text-amber-300 border border-amber-200/80 dark:border-amber-500/30 hover:opacity-90 transition w-fit mt-0.5';
+        badge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span><span id="dataModeBadgeText">Modo demo · Datos simulados</span>`;
+      } else {
+        badge.className = 'inline-flex items-center gap-1.5 text-[11px] font-medium px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300 border border-emerald-200/80 dark:border-emerald-500/30 hover:opacity-90 transition w-fit mt-0.5';
+        badge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span><span id="dataModeBadgeText">API en vivo conectada</span>`;
+      }
+    }
+
+    // =========================================================================
+    // EVENT BINDINGS & BOOTSTRAP
+    // =========================================================================
+    function bindSearchInputs() {
+      const desktop = document.getElementById('searchInputDesktop');
+      const mobile = document.getElementById('searchInputMobile');
+      const clearD = document.getElementById('clearSearchDesktop');
+      const clearM = document.getElementById('clearSearchMobile');
+
+      const sync = (val) => {
+        state.filters.search = val;
+        desktop.value = val;
+        mobile.value = val;
+        clearD.classList.toggle('hidden', !val);
+        clearM.classList.toggle('hidden', !val);
+        applyFiltersAndRender();
+      };
+
+      desktop.addEventListener('input', e => sync(e.target.value));
+      mobile.addEventListener('input', e => sync(e.target.value));
+      clearD.addEventListener('click', () => sync(''));
+      clearM.addEventListener('click', () => sync(''));
+    }
+
+    window.addEventListener('load', () => {
+      initTheme();
+      initMap();
+      renderCityPills();
+      bindSearchInputs();
+
+      const priceSlider = document.getElementById('maxPriceSlider');
+      priceSlider.addEventListener('input', e => {
+        const val = Number(e.target.value);
+        state.filters.maxPrice = val;
+        document.getElementById('maxPriceLabel').textContent = `${val.toFixed(2)} €/kWh`;
+        applyFiltersAndRender();
+      });
+
+      window.addEventListener('resize', () => {
+        if (window.innerWidth >= 1024) {
+          document.getElementById('sidebarPanel').classList.remove('hidden');
+          document.getElementById('mapSection').classList.remove('hidden');
+          map.invalidateSize();
+        }
+      });
+
+      // Default mobile state: show map-ready or list
+      if (window.innerWidth < 1024) {
+        setMobileView('list');
+      }
+
+      applyFiltersAndRender();
+    });
+  </script>
+</body>
+</html>

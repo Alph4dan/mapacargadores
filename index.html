@@ -2,10 +2,9 @@
 <html lang="es" class="dark">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>CargaMapa · Puntos de recarga EV</title>
 
-  <!-- Preconexiones para acelerar teselas y API pública -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link rel="preconnect" href="https://server.arcgisonline.com" crossorigin />
@@ -13,18 +12,14 @@
   <link rel="preconnect" href="https://api.tomtom.com" crossorigin />
   <link rel="preconnect" href="https://overpass.private.coffee" crossorigin />
 
-  <!-- Tipografía: Inter -->
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
 
-  <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="./js/tailwind-config.js"></script>
 
-  <!-- Leaflet CSS + Sistema Visual Glassmorphism -->
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="" />
   <link rel="stylesheet" href="./css/styles.css" />
 
-  <!-- Dependencias y Módulos JS (descarga paralela y ejecución ordenada) -->
   <script defer src="https://unpkg.com/lucide@latest"></script>
   <script defer src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
   <script defer src="./js/config.js"></script>
@@ -38,115 +33,102 @@
   <script defer src="./js/services/stations-api.js"></script>
   <script defer src="./js/app.js"></script>
 </head>
-<body class="ambient-shell text-slate-900 dark:text-slate-100 h-screen w-screen relative overflow-hidden selection:bg-sky-400/25 selection:text-sky-200">
+<body class="ambient-shell text-slate-900 dark:text-slate-100 w-screen relative overflow-hidden selection:bg-sky-400/25 selection:text-sky-200">
 
-  <!-- ======================= MAPA DE FONDO A PANTALLA COMPLETA ======================= -->
+  <!-- Mapa interactivo a pantalla completa -->
   <section id="mapSection" class="fixed inset-0 z-0 h-full w-full">
     <div id="map" class="w-full h-full"></div>
   </section>
 
-  <!-- Iluminación ambiental suave (no bloquea interacción con el mapa) -->
   <div class="ambient-lighting" aria-hidden="true"></div>
 
-  <!-- ======================= INTERFAZ FLOTANTE GLASSMORPHISM ======================= -->
-  <div class="relative z-10 h-screen w-screen flex flex-col p-2.5 sm:p-3.5 gap-3 pointer-events-none">
+  <!-- Contenedor flotante adaptado a 100dvh y safe-areas móviles -->
+  <div class="app-viewport relative z-10 w-screen flex flex-col px-2 sm:px-3.5 gap-2 sm:gap-3 pointer-events-none">
 
-    <!-- CABECERA FLOTANTE ESMERILADA -->
-    <header class="pointer-events-auto shrink-0 rounded-2xl glass-panel transition-all duration-300">
-      <div class="px-3.5 sm:px-4 h-14 flex items-center justify-between gap-3">
+    <!-- CABECERA COMPACTA (2 filas limpias tanto en móvil como en escritorio) -->
+    <header class="pointer-events-auto shrink-0 rounded-2xl glass-panel">
+      <div class="px-2.5 sm:px-4 h-12 sm:h-14 flex items-center justify-between gap-2">
 
-        <!-- Marca y Estado -->
-        <div class="flex items-center gap-3 min-w-0">
-          <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-sky-400/90 via-blue-500/90 to-indigo-600/90 flex items-center justify-center text-white shadow-lg shadow-sky-500/20 border border-white/25 shrink-0">
+        <!-- Logo + Estado -->
+        <div class="flex items-center gap-2 shrink-0">
+          <div class="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-gradient-to-br from-sky-400/90 via-blue-500/90 to-indigo-600/90 flex items-center justify-center text-white shadow-md shadow-sky-500/20 border border-white/25">
             <i data-lucide="zap" class="w-4 h-4 fill-current"></i>
           </div>
-          <div class="flex flex-col leading-tight min-w-0">
-            <span class="font-bold tracking-tight text-sm sm:text-base text-slate-900 dark:text-slate-50 truncate">CargaMapa</span>
-            <button id="dataModeBadge" onclick="openApiModal()" title="Configurar fuentes estáticas y en vivo"
-              class="inline-flex items-center gap-1.5 text-[10px] font-medium px-2 py-0.5 rounded-full bg-sky-500/12 text-sky-700 dark:text-sky-200 border border-sky-400/25 hover:bg-sky-500/20 transition w-fit mt-0.5">
+          <div class="flex flex-col leading-tight">
+            <span class="font-bold tracking-tight text-xs sm:text-base text-slate-900 dark:text-slate-50">CargaMapa</span>
+            <button id="dataModeBadge" onclick="openApiModal()" title="Configurar fuentes"
+              class="hidden sm:inline-flex items-center gap-1.5 text-[10px] font-medium px-2 py-0.5 rounded-full bg-sky-500/12 text-sky-700 dark:text-sky-200 border border-sky-400/25 hover:bg-sky-500/20 transition w-fit mt-0.5">
               <span class="w-1.5 h-1.5 rounded-full bg-sky-400 animate-pulse"></span>
-              <span id="dataModeBadgeText">Híbrido · REVE/NAP + OSM</span>
+              <span id="dataModeBadgeText">Híbrido · OSM + OCM</span>
             </button>
           </div>
         </div>
 
-        <!-- Buscador Redondeado (Escritorio) -->
-        <div class="hidden md:flex flex-1 max-w-md relative">
-          <i data-lucide="search" class="w-4 h-4 text-slate-400 dark:text-sky-200/55 absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none"></i>
-          <input id="searchInputDesktop" type="text" placeholder="Buscar estación, operador o ciudad (Enter)..."
-            class="glass-input w-full pl-10 pr-9 py-2 rounded-full text-xs sm:text-sm text-slate-900 dark:text-slate-100 outline-none placeholder:text-slate-400 dark:placeholder:text-slate-400/75" />
-          <button id="clearSearchDesktop" class="hidden absolute right-2.5 top-1/2 -translate-y-1/2 p-1 rounded-full hover:bg-white/10 text-slate-400 transition">
+        <!-- Buscador único redondeado (móvil + escritorio) -->
+        <div class="flex-1 max-w-md relative min-w-0">
+          <i data-lucide="search" class="w-3.5 h-3.5 text-slate-400 dark:text-sky-200/55 absolute left-3 sm:left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+          <input id="searchInput" type="text" placeholder="Ciudad, barrio o estación (Enter)..."
+            class="glass-input w-full pl-8 sm:pl-9 pr-8 py-1.5 sm:py-2 rounded-full text-xs sm:text-sm text-slate-900 dark:text-slate-100 outline-none placeholder:text-slate-400 dark:placeholder:text-slate-400/75" />
+          <button id="clearSearchBtn" class="hidden absolute right-2 top-1/2 -translate-y-1/2 p-1 rounded-full hover:bg-white/10 text-slate-400">
             <i data-lucide="x" class="w-3.5 h-3.5"></i>
           </button>
         </div>
 
-        <!-- Acciones Minimalistas -->
-        <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
-          <button id="refreshBtn" onclick="refreshStations()" title="Actualizar zona"
-            class="glass-btn inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium text-slate-700 dark:text-slate-200">
+        <!-- Acciones -->
+        <div class="flex items-center gap-1 sm:gap-1.5 shrink-0">
+          <button id="refreshBtn" onclick="refreshStations()" title="Actualizar zona visible"
+            class="glass-btn inline-flex items-center justify-center gap-1.5 w-8 h-8 sm:w-auto sm:h-auto sm:px-3 sm:py-1.5 rounded-full text-xs font-medium text-slate-700 dark:text-slate-200">
             <i id="refreshIcon" data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
-            <span class="hidden sm:inline">Actualizar</span>
+            <span class="hidden md:inline">Actualizar</span>
           </button>
 
-          <button onclick="openApiModal()" title="Fuente de datos"
-            class="glass-btn-primary inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-white text-xs font-semibold">
+          <button onclick="openApiModal()" title="Fuentes de datos"
+            class="glass-btn-primary inline-flex items-center justify-center gap-1.5 w-8 h-8 sm:w-auto sm:h-auto sm:px-3.5 sm:py-1.5 rounded-full text-white text-xs font-semibold">
             <i data-lucide="globe" class="w-3.5 h-3.5"></i>
             <span class="hidden lg:inline">Fuente</span>
           </button>
 
-          <button id="themeToggle" onclick="toggleTheme()" title="Alternar tema oscuro / claro"
-            class="glass-btn p-2 rounded-full text-slate-700 dark:text-sky-200">
+          <button id="themeToggle" onclick="toggleTheme()" title="Tema oscuro / claro"
+            class="glass-btn inline-flex items-center justify-center w-8 h-8 rounded-full text-slate-700 dark:text-sky-200">
             <i data-lucide="moon" class="w-3.5 h-3.5 dark:hidden"></i>
             <i data-lucide="sun" class="w-3.5 h-3.5 hidden dark:block"></i>
           </button>
         </div>
       </div>
 
-      <!-- Rail Inferior: Buscador Móvil + Ciudades + Filtros -->
-      <div class="px-3.5 pb-2.5 pt-2 flex flex-col gap-2 border-t border-slate-200/50 dark:border-sky-200/10">
-        <div class="md:hidden relative">
-          <i data-lucide="search" class="w-3.5 h-3.5 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"></i>
-          <input id="searchInputMobile" type="text" placeholder="Filtrar o pulsar Enter para buscar ciudad..."
-            class="glass-input w-full pl-9 pr-8 py-1.5 rounded-full text-xs text-slate-900 dark:text-slate-100 outline-none placeholder:text-slate-400" />
-          <button id="clearSearchMobile" class="hidden absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-slate-400">
-            <i data-lucide="x" class="w-3.5 h-3.5"></i>
+      <!-- Rail deslizable táctil: GPS + Ciudades + Filtros -->
+      <div class="px-2.5 sm:px-3.5 py-1.5 flex items-center justify-between gap-2 border-t border-slate-200/50 dark:border-sky-200/10">
+        <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5 min-w-0">
+          <button onclick="useGeolocation()" id="geoBtn"
+            class="shrink-0 inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-sky-500/15 text-sky-700 dark:text-sky-200 border border-sky-400/30 active:scale-95 transition">
+            <i data-lucide="locate-fixed" class="w-3 h-3"></i>
+            Cerca
           </button>
+          <div class="h-3.5 w-px bg-slate-300/60 dark:bg-sky-200/15 shrink-0"></div>
+          <div id="cityPills" class="flex items-center gap-1.5"></div>
         </div>
 
-        <div class="flex items-center justify-between gap-2">
-          <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5">
-            <button onclick="useGeolocation()" id="geoBtn"
-              class="shrink-0 inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-semibold bg-sky-500/15 text-sky-700 dark:text-sky-200 border border-sky-400/30 hover:bg-sky-500/25 transition">
-              <i data-lucide="locate-fixed" class="w-3 h-3"></i>
-              Cerca
-            </button>
-            <div class="h-3.5 w-px bg-slate-300/60 dark:bg-sky-200/15 shrink-0 mx-0.5"></div>
-            <div id="cityPills" class="flex items-center gap-1.5"></div>
-          </div>
-
-          <button onclick="toggleFilters()" id="toggleFiltersBtn"
-            class="glass-btn shrink-0 inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-semibold text-slate-700 dark:text-slate-200">
-            <i data-lucide="sliders-horizontal" class="w-3 h-3"></i>
-            <span>Filtros</span>
-            <span id="activeFilterCount" class="hidden px-1.5 py-0.2 bg-sky-500 text-white rounded-full text-[10px]">0</span>
-          </button>
-        </div>
+        <button onclick="toggleFilters()" id="toggleFiltersBtn"
+          class="glass-btn shrink-0 inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1 rounded-full text-[11px] font-semibold text-slate-700 dark:text-slate-200">
+          <i data-lucide="sliders-horizontal" class="w-3 h-3"></i>
+          <span>Filtros</span>
+          <span id="activeFilterCount" class="hidden px-1.5 bg-sky-500 text-white rounded-full text-[10px]">0</span>
+        </button>
       </div>
 
-      <!-- Barra Desplegable de Filtros -->
-      <div id="filterBar" class="hidden px-4 py-3.5 border-t border-slate-200/50 dark:border-sky-200/10 rounded-b-2xl bg-white/40 dark:bg-abyss-950/35">
-        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3.5 items-center">
-
+      <!-- Panel Desplegable de Filtros -->
+      <div id="filterBar" class="hidden px-3.5 py-3 border-t border-slate-200/50 dark:border-sky-200/10 rounded-b-2xl bg-white/45 dark:bg-abyss-950/45 max-h-[58dvh] overflow-y-auto custom-scroll">
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 items-center">
           <div>
-            <label class="block text-[10px] font-semibold uppercase tracking-widest text-slate-500 dark:text-slate-400 mb-1.5">Estado</label>
+            <label class="block text-[10px] font-semibold uppercase tracking-widest text-slate-500 dark:text-slate-400 mb-1">Estado</label>
             <div class="inline-flex p-0.5 rounded-full bg-slate-200/60 dark:bg-abyss-950/60 border border-slate-200/60 dark:border-sky-200/10 w-full">
-              <button data-status="all" onclick="setStatusFilter('all')" class="status-filter-btn flex-1 py-1 px-2.5 rounded-full text-[11px] font-semibold transition">Todos</button>
-              <button data-status="available" onclick="setStatusFilter('available')" class="status-filter-btn flex-1 py-1 px-2.5 rounded-full text-[11px] font-semibold transition">Operativos</button>
+              <button data-status="all" onclick="setStatusFilter('all')" class="status-filter-btn flex-1 py-1 px-2 rounded-full text-[11px] font-semibold transition">Todos</button>
+              <button data-status="available" onclick="setStatusFilter('available')" class="status-filter-btn flex-1 py-1 px-2 rounded-full text-[11px] font-semibold transition">Activos</button>
             </div>
           </div>
 
           <div>
-            <label class="block text-[10px] font-semibold uppercase tracking-widest text-slate-500 dark:text-slate-400 mb-1.5">Conector</label>
+            <label class="block text-[10px] font-semibold uppercase tracking-widest text-slate-500 dark:text-slate-400 mb-1">Conector</label>
             <div class="flex items-center gap-1 flex-wrap">
               <button data-connector="all" onclick="setConnectorFilter('all')" class="conn-filter-btn px-2.5 py-1 rounded-full text-[11px] font-semibold transition">Todos</button>
               <button data-connector="CCS2" onclick="setConnectorFilter('CCS2')" class="conn-filter-btn px-2.5 py-1 rounded-full text-[11px] font-semibold transition">CCS2</button>
@@ -156,7 +138,7 @@
           </div>
 
           <div>
-            <label class="block text-[10px] font-semibold uppercase tracking-widest text-slate-500 dark:text-slate-400 mb-1.5">Potencia</label>
+            <label class="block text-[10px] font-semibold uppercase tracking-widest text-slate-500 dark:text-slate-400 mb-1">Potencia</label>
             <div class="flex items-center gap-1">
               <button data-power="0" onclick="setPowerFilter(0)" class="power-filter-btn flex-1 py-1 px-2 rounded-full text-[11px] font-semibold transition">Todas</button>
               <button data-power="50" onclick="setPowerFilter(50)" class="power-filter-btn flex-1 py-1 px-2 rounded-full text-[11px] font-semibold transition">≥50 kW</button>
@@ -165,7 +147,7 @@
           </div>
 
           <div>
-            <div class="flex items-center justify-between mb-1.5">
+            <div class="flex items-center justify-between mb-1">
               <label for="maxPriceSlider" class="text-[10px] font-semibold uppercase tracking-widest text-slate-500 dark:text-slate-400">Precio máx.</label>
               <span id="maxPriceLabel" class="text-[11px] font-semibold text-sky-600 dark:text-sky-300">Sin límite</span>
             </div>
@@ -173,43 +155,41 @@
           </div>
 
           <div>
-            <label for="sortSelect" class="block text-[10px] font-semibold uppercase tracking-widest text-slate-500 dark:text-slate-400 mb-1.5">Ordenar</label>
+            <label for="sortSelect" class="block text-[10px] font-semibold uppercase tracking-widest text-slate-500 dark:text-slate-400 mb-1">Ordenar</label>
             <select id="sortSelect" onchange="setSort(this.value)"
-              class="glass-input w-full px-3 py-1.5 rounded-full text-[11px] font-semibold text-slate-800 dark:text-slate-100 outline-none">
+              class="glass-input w-full px-3 py-1.5 rounded-full text-xs font-semibold text-slate-800 dark:text-slate-100 outline-none">
               <option value="distance" class="bg-white dark:bg-abyss-900">Más cercanos</option>
               <option value="price" class="bg-white dark:bg-abyss-900">Más baratos</option>
               <option value="power" class="bg-white dark:bg-abyss-900">Mayor potencia</option>
             </select>
           </div>
-
         </div>
       </div>
     </header>
 
-    <!-- ÁREA DE TRABAJO FLOTANTE SOBRE EL MAPA -->
+    <!-- ÁREA PRINCIPAL -->
     <main class="flex-1 min-h-0 flex relative gap-3 pointer-events-none">
 
-      <!-- PANEL LATERAL ESMERILADO (Listado minimalista) -->
+      <!-- LISTADO LATERAL (Oculto inicialmente en móvil porque móvil arranca en vista Mapa) -->
       <aside id="sidebarPanel"
-        class="pointer-events-auto w-full lg:w-[376px] xl:w-[396px] shrink-0 rounded-3xl glass-panel flex flex-col overflow-hidden h-full transition-all duration-300">
+        class="hidden lg:flex pointer-events-auto w-full lg:w-[372px] xl:w-[392px] shrink-0 rounded-2xl sm:rounded-3xl glass-panel flex-col overflow-hidden h-full">
 
-        <!-- Resumen compacto -->
-        <div class="px-4 py-3.5 border-b border-slate-200/50 dark:border-sky-200/10 shrink-0">
+        <div class="px-3.5 py-2.5 sm:px-4 sm:py-3 border-b border-slate-200/50 dark:border-sky-200/10 shrink-0">
           <div class="grid grid-cols-3 gap-2">
-            <div class="rounded-2xl p-2.5 bg-white/55 dark:bg-abyss-950/45 border border-slate-200/60 dark:border-sky-200/10">
+            <div class="rounded-xl sm:rounded-2xl p-2 bg-white/55 dark:bg-abyss-950/45 border border-slate-200/60 dark:border-sky-200/10">
               <div class="text-[10px] font-medium uppercase tracking-wider text-slate-500 dark:text-slate-400">Estaciones</div>
-              <div id="summaryCount" class="text-base font-bold text-slate-900 dark:text-white leading-tight mt-0.5">0</div>
+              <div id="summaryCount" class="text-sm sm:text-base font-bold text-slate-900 dark:text-white leading-tight mt-0.5">0</div>
             </div>
-            <div class="rounded-2xl p-2.5 bg-white/55 dark:bg-abyss-950/45 border border-slate-200/60 dark:border-sky-200/10">
+            <div class="rounded-xl sm:rounded-2xl p-2 bg-white/55 dark:bg-abyss-950/45 border border-slate-200/60 dark:border-sky-200/10">
               <div class="text-[10px] font-medium uppercase tracking-wider text-slate-500 dark:text-slate-400">Desde</div>
-              <div id="summaryCheapest" class="text-base font-bold text-sky-600 dark:text-sky-300 leading-tight mt-0.5">—</div>
+              <div id="summaryCheapest" class="text-sm sm:text-base font-bold text-sky-600 dark:text-sky-300 leading-tight mt-0.5">—</div>
             </div>
-            <div class="rounded-2xl p-2.5 bg-white/55 dark:bg-abyss-950/45 border border-slate-200/60 dark:border-sky-200/10">
+            <div class="rounded-xl sm:rounded-2xl p-2 bg-white/55 dark:bg-abyss-950/45 border border-slate-200/60 dark:border-sky-200/10">
               <div class="text-[10px] font-medium uppercase tracking-wider text-slate-500 dark:text-slate-400">Tomas</div>
-              <div id="summaryAvailable" class="text-base font-bold text-slate-900 dark:text-white leading-tight mt-0.5">0</div>
+              <div id="summaryAvailable" class="text-sm sm:text-base font-bold text-slate-900 dark:text-white leading-tight mt-0.5">0</div>
             </div>
           </div>
-          <div class="flex items-center justify-between mt-2.5 text-[11px] text-slate-500 dark:text-slate-400">
+          <div class="flex items-center justify-between mt-2 text-[11px] text-slate-500 dark:text-slate-400">
             <span id="lastUpdatedLabel">Actualizado: —</span>
             <button onclick="toggleFavoritesOnly()" id="favOnlyBtn" class="inline-flex items-center gap-1 font-medium hover:text-amber-400 transition">
               <i data-lucide="star" class="w-3.5 h-3.5"></i>
@@ -218,184 +198,159 @@
           </div>
         </div>
 
-        <div id="stationList" class="flex-1 overflow-y-auto custom-scroll p-3 space-y-2.5"></div>
+        <div id="stationList" class="flex-1 overflow-y-auto custom-scroll p-2.5 sm:p-3 space-y-2 pb-16 lg:pb-3"></div>
       </aside>
 
-      <!-- SUPERPOSICIONES FLOTANTES EN EL ÁREA LIBRE DEL MAPA -->
+      <!-- CONTROLES FLOTANTES SOBRE EL MAPA -->
       <div id="mapOverlays" class="flex-1 relative pointer-events-none h-full">
 
-        <!-- Selector de Mapa Base (Arriba Izquierda del mapa libre) -->
-        <div class="pointer-events-auto flex items-center gap-1 p-1 rounded-full glass-elevated absolute top-0 left-0 z-[400] text-[11px] font-medium">
-          <button data-basemap="esri" onclick="setBasemap('esri')" class="basemap-btn px-2.5 py-1 rounded-full transition">Callejero</button>
-          <button data-basemap="ign" onclick="setBasemap('ign')" class="basemap-btn px-2.5 py-1 rounded-full transition">IGN</button>
-          <button data-basemap="osm" onclick="setBasemap('osm')" class="basemap-btn px-2.5 py-1 rounded-full transition">OSM</button>
-          <button data-basemap="satellite" onclick="setBasemap('satellite')" class="basemap-btn px-2.5 py-1 rounded-full transition">Satélite</button>
+        <!-- Selector de Mapa Base + Carga / Buscar zona -->
+        <div class="flex items-center justify-between gap-2 w-full">
+          <div class="pointer-events-auto inline-flex items-center gap-0.5 p-1 rounded-full glass-elevated text-[11px] font-medium overflow-x-auto no-scrollbar max-w-full">
+            <button data-basemap="esri" onclick="setBasemap('esri')" class="basemap-btn px-2.5 py-1 rounded-full transition">Callejero</button>
+            <button data-basemap="ign" onclick="setBasemap('ign')" class="basemap-btn px-2.5 py-1 rounded-full transition">IGN</button>
+            <button data-basemap="osm" onclick="setBasemap('osm')" class="basemap-btn px-2.5 py-1 rounded-full transition">OSM</button>
+            <button data-basemap="satellite" onclick="setBasemap('satellite')" class="basemap-btn px-2.5 py-1 rounded-full transition">Satélite</button>
+          </div>
+
+          <div class="hidden xl:flex pointer-events-auto items-center gap-3 px-3.5 py-1.5 rounded-full glass-elevated text-[11px] font-medium text-slate-700 dark:text-slate-200 shrink-0">
+            <span class="inline-flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-teal-400"></span>Público</span>
+            <span class="inline-flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-amber-400"></span>Clientes</span>
+            <span class="inline-flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-rose-400"></span>Ocupado</span>
+          </div>
         </div>
 
-        <!-- Estado de carga y "Buscar en esta zona" (Arriba Centro) -->
-        <div class="absolute top-12 sm:top-0 left-1/2 -translate-x-1/2 z-[410] flex flex-col items-center gap-2 pointer-events-none">
-          <div id="mapLoadingBadge" class="hidden pointer-events-auto inline-flex items-center gap-2 px-4 py-2 rounded-full glass-elevated text-slate-900 dark:text-sky-100 text-xs font-medium">
-            <svg class="animate-spin h-3.5 w-3.5 text-sky-400" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+        <!-- Píldoras flotantes centradas (Carga / Buscar zona a zoom regional) -->
+        <div class="absolute top-11 left-1/2 -translate-x-1/2 z-[410] flex flex-col items-center gap-2 pointer-events-none w-max max-w-[92vw]">
+          <div id="mapLoadingBadge" class="hidden pointer-events-auto inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full glass-elevated text-slate-900 dark:text-sky-100 text-xs font-medium">
+            <svg class="animate-spin h-3.5 w-3.5 text-sky-400 shrink-0" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
               <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
               <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path>
             </svg>
-            <span id="mapLoadingText">Consultando cargadores...</span>
+            <span id="mapLoadingText" class="truncate">Cargando...</span>
           </div>
 
           <button id="searchAreaBtn" onclick="searchCurrentMapArea()"
-            class="hidden pointer-events-auto inline-flex items-center gap-1.5 px-4 py-2 rounded-full glass-elevated hover:border-sky-400/50 text-slate-900 dark:text-white text-xs font-semibold transition active:scale-95">
-            <i data-lucide="radar" class="w-3.5 h-3.5 text-sky-400"></i>
+            class="hidden pointer-events-auto inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full glass-elevated hover:border-sky-400/50 text-slate-900 dark:text-white text-xs font-semibold active:scale-95 transition">
             <span>Buscar en esta zona</span>
           </button>
         </div>
 
-        <!-- Leyenda Minimalista (Arriba Derecha) -->
-        <div class="pointer-events-auto hidden xl:flex items-center gap-3 px-3.5 py-2 rounded-full glass-elevated absolute top-0 right-0 z-[400] text-[11px] font-medium text-slate-700 dark:text-slate-200">
-          <span class="inline-flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-teal-400 shadow-[0_0_8px_rgba(45,212,191,0.7)]"></span>Público</span>
-          <span class="inline-flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-amber-400"></span>Clientes</span>
-          <span class="inline-flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-rose-400"></span>Ocupado</span>
-          <span class="inline-flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-slate-400"></span>Inactivo</span>
+        <!-- DETALLE DE ESTACIÓN (Bottom-sheet táctil en móvil, tarjeta flotante en escritorio) -->
+        <div id="detailPanel"
+          class="pointer-events-auto hidden fixed sm:absolute z-[650] bottom-0 left-0 right-0 sm:left-auto sm:right-12 sm:bottom-1 sm:w-[372px] max-h-[62dvh] sm:max-h-[76vh] flex flex-col rounded-t-3xl sm:rounded-3xl glass-elevated safe-bottom-sheet overflow-hidden">
         </div>
-
-        <!-- Tarjeta Flotante de Detalle de Estación -->
-        <div id="detailPanel" class="pointer-events-auto hidden absolute z-[500] bottom-2 left-0 right-0 sm:left-auto sm:right-14 sm:bottom-2 sm:w-[375px] max-h-[76vh] flex flex-col rounded-3xl glass-elevated overflow-hidden transition-all duration-300"></div>
       </div>
 
     </main>
 
-    <!-- Botón Flotante Móvil (Alternar Lista / Mapa) -->
+    <!-- Botón Flotante Móvil (Lista <-> Mapa con contador en vivo) -->
     <button id="mobileViewToggle" onclick="toggleMobileView()"
-      class="pointer-events-auto lg:hidden fixed bottom-5 left-1/2 -translate-x-1/2 z-[600] inline-flex items-center gap-2 px-5 py-2.5 rounded-full glass-btn-primary text-white font-semibold text-xs active:scale-95 transition">
-      <i id="mobileViewIcon" data-lucide="map" class="w-4 h-4"></i>
-      <span id="mobileViewText">Ver mapa</span>
+      class="pointer-events-auto lg:hidden fixed safe-fab left-1/2 -translate-x-1/2 z-[580] inline-flex items-center gap-2 px-5 py-2.5 rounded-full glass-btn-primary text-white font-semibold text-xs shadow-lg active:scale-95 transition">
+      <i id="mobileViewIcon" data-lucide="list" class="w-4 h-4"></i>
+      <span id="mobileViewText">Ver lista</span>
     </button>
   </div>
 
-  <!-- ======================= MODAL ESMERILADO: FUENTES DE DATOS ======================= -->
-  <div id="apiModal" class="hidden fixed inset-0 z-[1000] bg-abyss-950/70 backdrop-blur-md flex items-center justify-center p-3 sm:p-4">
-    <div class="glass-elevated rounded-3xl w-full max-w-xl max-h-[90vh] flex flex-col overflow-hidden">
-      <div class="px-5 py-4 border-b border-slate-200/50 dark:border-sky-200/10 flex items-center justify-between">
-        <div class="flex items-center gap-3">
-          <div class="w-9 h-9 rounded-2xl bg-sky-500/15 border border-sky-400/25 text-sky-500 dark:text-sky-300 flex items-center justify-center">
+  <!-- MODAL: FUENTES DE DATOS -->
+  <div id="apiModal" class="hidden fixed inset-0 z-[1000] bg-abyss-950/75 backdrop-blur-md flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="glass-elevated rounded-t-3xl sm:rounded-3xl w-full max-w-xl max-h-[88dvh] flex flex-col overflow-hidden safe-bottom-sheet">
+      <div class="px-5 py-3.5 border-b border-slate-200/50 dark:border-sky-200/10 flex items-center justify-between">
+        <div class="flex items-center gap-2.5">
+          <div class="w-8 h-8 rounded-2xl bg-sky-500/15 border border-sky-400/25 text-sky-400 flex items-center justify-center">
             <i data-lucide="globe" class="w-4 h-4"></i>
           </div>
           <div>
-            <h2 class="font-bold text-base text-slate-900 dark:text-white leading-tight">Fuentes de datos</h2>
-            <p class="text-xs text-slate-500 dark:text-slate-400">Selecciona el proveedor de estaciones de recarga</p>
+            <h2 class="font-bold text-sm sm:text-base text-slate-900 dark:text-white leading-tight">Fuentes de datos</h2>
+            <p class="text-[11px] text-slate-500 dark:text-slate-400">Híbrido estático + disponibilidad en vivo</p>
           </div>
         </div>
-        <button onclick="closeApiModal()" class="p-2 rounded-full hover:bg-slate-200/50 dark:hover:bg-white/10 text-slate-400 transition">
+        <button onclick="closeApiModal()" class="p-2 rounded-full hover:bg-white/10 text-slate-400">
           <i data-lucide="x" class="w-4 h-4"></i>
         </button>
       </div>
 
-      <div class="p-5 overflow-y-auto custom-scroll space-y-4 text-sm">
-        <!-- Estado del proxy CORS local -->
-        <div id="proxyStatusBadge" class="text-[11px] font-medium px-3 py-1.5 rounded-xl border bg-sky-500/10 border-sky-400/20 text-slate-600 dark:text-slate-300">
-          Comprobando proxy local CORS...
+      <div class="p-4 sm:p-5 overflow-y-auto custom-scroll space-y-3.5 text-sm">
+        <div id="proxyStatusBadge" class="text-[11px] font-medium px-3 py-1.5 rounded-xl border bg-teal-500/15 border-teal-400/30 text-teal-700 dark:text-teal-200">
+          Conexión directa activa · OpenStreetMap, Open Charge Map y TomTom sin servidor
         </div>
 
-        <!-- BLOQUE 1: CAPA ESTÁTICA HÍBRIDA (REVE/NAP + OSM + OCM) -->
-        <div class="p-4 rounded-2xl border border-sky-400/35 bg-sky-500/10 space-y-3">
-          <div class="flex items-center justify-between gap-2 flex-wrap">
-            <div class="flex items-center gap-2">
-              <span class="px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-sky-500/25 text-sky-700 dark:text-sky-200 border border-sky-400/30">Capa estática · Sin costes</span>
-              <h3 class="font-semibold text-slate-900 dark:text-white">REVE / NAP + OpenStreetMap</h3>
-            </div>
+        <div class="p-3.5 sm:p-4 rounded-2xl border border-sky-400/35 bg-sky-500/10 space-y-2.5">
+          <div class="flex items-center gap-2 flex-wrap">
+            <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-sky-500/25 text-sky-700 dark:text-sky-200 border border-sky-400/30">Estático · 0 €</span>
+            <h3 class="font-semibold text-xs sm:text-sm text-slate-900 dark:text-white">REVE / NAP + OpenStreetMap</h3>
           </div>
-          <p class="text-xs text-slate-600 dark:text-slate-300/90 leading-relaxed">
-            Fusiona automáticamente los feeds oficiales (<strong>DATEX II XML/JSON</strong>, <strong>OCPI</strong> o <strong>GeoJSON</strong> del NAP/REVE) con <strong>OpenStreetMap</strong>, deduplicando por proximidad.
-          </p>
-
-          <div class="space-y-2">
-            <input id="reveStaticUrlInput" type="url" placeholder="URL feed oficial REVE / NAP (DATEX II, OCPI o GeoJSON)"
-              class="glass-input w-full px-3.5 py-2 rounded-full text-xs text-slate-900 dark:text-slate-100 outline-none" />
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-              <input id="reveAuthHeaderInput" type="text" placeholder="Cabecera NAP opcional (ej. X-API-Key)"
-                class="glass-input w-full px-3.5 py-1.5 rounded-full text-xs text-slate-900 dark:text-slate-100 outline-none" />
-              <input id="reveAuthValueInput" type="password" placeholder="Credencial / Token NAP"
-                class="glass-input w-full px-3.5 py-1.5 rounded-full text-xs text-slate-900 dark:text-slate-100 outline-none" />
-            </div>
-
-            <!-- Importar fichero local REVE/NAP -->
-            <div class="flex items-center justify-between gap-2 pt-1 flex-wrap">
-              <span id="reveLocalFileStatus" class="text-[11px] text-slate-500 dark:text-slate-400 truncate max-w-[330px]">
-                Opcional: sube un .xml (DATEX II), .json (OCPI) o .geojson del NAP
-              </span>
-              <label class="glass-btn cursor-pointer px-3 py-1 rounded-full text-[11px] font-semibold text-slate-800 dark:text-sky-100 shrink-0">
-                Importar fichero NAP/REVE
-                <input type="file" accept=".xml,.json,.geojson" onchange="handleReveFileUpload(this)" class="hidden" />
-              </label>
-            </div>
-
-            <label class="flex items-center gap-2 pt-1 text-xs text-slate-700 dark:text-slate-300 cursor-pointer select-none">
-              <input id="includeOcmCheckbox" type="checkbox" checked class="accent-sky-400 rounded" />
-              <span>Enriquecer fusión también con Open Charge Map (tarifas comunitarias)</span>
+          <input id="reveStaticUrlInput" type="url" placeholder="URL feed oficial REVE / NAP (DATEX II, OCPI o GeoJSON)"
+            class="glass-input w-full px-3.5 py-2 rounded-full text-xs text-slate-900 dark:text-slate-100 outline-none" />
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <input id="reveAuthHeaderInput" type="text" placeholder="Cabecera NAP opcional"
+              class="glass-input w-full px-3.5 py-1.5 rounded-full text-xs text-slate-900 dark:text-slate-100 outline-none" />
+            <input id="reveAuthValueInput" type="password" placeholder="Token NAP"
+              class="glass-input w-full px-3.5 py-1.5 rounded-full text-xs text-slate-900 dark:text-slate-100 outline-none" />
+          </div>
+          <div class="flex items-center justify-between gap-2 pt-1 flex-wrap">
+            <span id="reveLocalFileStatus" class="text-[11px] text-slate-500 dark:text-slate-400 truncate max-w-[260px]">
+              Opcional: fichero .xml / .json / .geojson del NAP
+            </span>
+            <label class="glass-btn cursor-pointer px-3 py-1 rounded-full text-[11px] font-semibold text-slate-800 dark:text-sky-100 shrink-0">
+              Importar fichero
+              <input type="file" accept=".xml,.json,.geojson" onchange="handleReveFileUpload(this)" class="hidden" />
             </label>
           </div>
+          <label class="flex items-center gap-2 pt-1 text-xs text-slate-700 dark:text-slate-300 cursor-pointer select-none">
+            <input id="includeOcmCheckbox" type="checkbox" checked class="accent-sky-400 rounded" />
+            <span>Combinar también con Open Charge Map</span>
+          </label>
         </div>
 
-        <!-- BLOQUE 2: CAPA DINÁMICA EN VIVO BAJO DEMANDA (TOMTOM / AFIR) -->
-        <div class="p-4 rounded-2xl glass-card space-y-3">
+        <div class="p-3.5 sm:p-4 rounded-2xl glass-card space-y-2.5">
           <div class="flex items-center gap-2">
-            <span class="px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-teal-500/20 text-teal-700 dark:text-teal-200 border border-teal-400/30">En vivo bajo demanda</span>
-            <h3 class="font-semibold text-slate-900 dark:text-white">TomTom EV Availability / AFIR Dinámico</h3>
+            <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-teal-500/20 text-teal-700 dark:text-teal-200 border border-teal-400/30">En vivo</span>
+            <h3 class="font-semibold text-xs sm:text-sm text-slate-900 dark:text-white">TomTom Availability / AFIR Dinámico</h3>
           </div>
-          <p class="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
-            Solo se consulta al pulsar <strong>«Ver en vivo»</strong> en una estación (cuida al máximo las 2.500 peticiones/día gratuitas de TomTom).
-          </p>
-          <div class="space-y-2">
-            <input id="tomtomApiKeyInput" type="text" placeholder="API Key gratuita de TomTom (developer.tomtom.com)"
-              class="glass-input w-full px-3.5 py-2 rounded-full text-xs font-mono text-slate-900 dark:text-slate-100 outline-none" />
-            <input id="afirDynamicUrlInput" type="url" placeholder="URL feed dinámico AFIR (DATEX II StatusPublication o OCPI)"
-              class="glass-input w-full px-3.5 py-2 rounded-full text-xs text-slate-900 dark:text-slate-100 outline-none" />
-          </div>
+          <input id="tomtomApiKeyInput" type="text" placeholder="API Key de TomTom"
+            class="glass-input w-full px-3.5 py-2 rounded-full text-xs font-mono text-slate-900 dark:text-slate-100 outline-none" />
+          <input id="afirDynamicUrlInput" type="url" placeholder="URL feed dinámico AFIR (opcional)"
+            class="glass-input w-full px-3.5 py-2 rounded-full text-xs text-slate-900 dark:text-slate-100 outline-none" />
           <div class="flex justify-end pt-1">
-            <button onclick="saveHybridAndLiveConfig()" class="glass-btn-primary px-5 py-2 rounded-full text-white text-xs font-semibold">
+            <button onclick="saveHybridAndLiveConfig()" class="glass-btn-primary px-5 py-2 rounded-full text-white text-xs font-semibold w-full sm:w-auto">
               Guardar y activar modo híbrido
             </button>
           </div>
         </div>
 
-        <!-- BLOQUE 3: FUENTES INDIVIDUALES Y AVANZADAS -->
-        <details class="rounded-2xl glass-card p-4">
+        <details class="rounded-2xl glass-card p-3.5">
           <summary class="cursor-pointer font-semibold text-xs text-slate-700 dark:text-slate-300 flex items-center justify-between">
-            <span>Fuentes individuales (Solo OSM, Solo OCM o JSON propio)</span>
+            <span>Fuentes individuales o JSON propio</span>
             <i data-lucide="chevron-down" class="w-4 h-4 text-slate-400"></i>
           </summary>
-          <div class="mt-3 space-y-3 pt-3 border-t border-slate-200/40 dark:border-sky-200/10">
+          <div class="mt-3 space-y-2.5 pt-2.5 border-t border-slate-200/40 dark:border-sky-200/10">
             <div class="flex flex-col sm:flex-row gap-2">
               <input id="ocmApiKeyInput" type="text" placeholder="API Key de Open Charge Map"
                 class="glass-input flex-1 px-3.5 py-1.5 rounded-full text-xs font-mono text-slate-900 dark:text-slate-100 outline-none" />
-              <button id="connectOcmBtn" onclick="activateOcmSource()" class="glass-btn px-3.5 py-1.5 rounded-full text-slate-800 dark:text-slate-100 text-xs font-semibold shrink-0">
-                Solo OCM
-              </button>
-              <button onclick="activateOsmSource()" class="glass-btn px-3.5 py-1.5 rounded-full text-slate-800 dark:text-slate-100 text-xs font-semibold shrink-0">
-                Solo OSM
-              </button>
+              <div class="flex gap-2">
+                <button id="connectOcmBtn" onclick="activateOcmSource()" class="glass-btn flex-1 sm:flex-none px-3.5 py-1.5 rounded-full text-slate-800 dark:text-slate-100 text-xs font-semibold">Solo OCM</button>
+                <button onclick="activateOsmSource()" class="glass-btn flex-1 sm:flex-none px-3.5 py-1.5 rounded-full text-slate-800 dark:text-slate-100 text-xs font-semibold">Solo OSM</button>
+              </div>
             </div>
-            <div class="space-y-2 pt-2 border-t border-slate-200/30 dark:border-sky-200/10">
-              <input id="apiUrlInput" type="url" placeholder="Endpoint JSON / DATEX II personalizado"
-                class="glass-input w-full px-3.5 py-1.5 rounded-full text-xs text-slate-900 dark:text-slate-100 outline-none" />
-              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                <input id="apiHeaderName" type="text" placeholder="Cabecera opcional"
-                  class="glass-input w-full px-3.5 py-1.5 rounded-full text-xs text-slate-900 dark:text-slate-100 outline-none" />
-                <input id="apiHeaderValue" type="password" placeholder="Token"
-                  class="glass-input w-full px-3.5 py-1.5 rounded-full text-xs text-slate-900 dark:text-slate-100 outline-none" />
-              </div>
-              <div class="flex justify-end">
-                <button id="connectApiBtn" onclick="connectRealApi()" class="glass-btn px-4 py-1.5 rounded-full text-xs font-semibold text-slate-800 dark:text-slate-100">
-                  Cargar endpoint
-                </button>
-              </div>
+            <input id="apiUrlInput" type="url" placeholder="Endpoint JSON / DATEX II personalizado"
+              class="glass-input w-full px-3.5 py-1.5 rounded-full text-xs text-slate-900 dark:text-slate-100 outline-none" />
+            <div class="grid grid-cols-2 gap-2">
+              <input id="apiHeaderName" type="text" placeholder="Cabecera"
+                class="glass-input w-full px-3 py-1.5 rounded-full text-xs text-slate-900 dark:text-slate-100 outline-none" />
+              <input id="apiHeaderValue" type="password" placeholder="Token"
+                class="glass-input w-full px-3 py-1.5 rounded-full text-xs text-slate-900 dark:text-slate-100 outline-none" />
+            </div>
+            <div class="flex justify-end">
+              <button id="connectApiBtn" onclick="connectRealApi()" class="glass-btn px-4 py-1.5 rounded-full text-xs font-semibold text-slate-800 dark:text-slate-100">Cargar endpoint</button>
             </div>
           </div>
         </details>
       </div>
 
-      <div class="px-5 py-3.5 border-t border-slate-200/50 dark:border-sky-200/10 flex items-center justify-between gap-2">
-        <button onclick="switchToDemoMode()" class="px-3.5 py-1.5 rounded-full text-xs font-medium text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition">
-          Datos demo locales
+      <div class="px-5 py-3 border-t border-slate-200/50 dark:border-sky-200/10 flex items-center justify-between gap-2">
+        <button onclick="switchToDemoMode()" class="px-3 py-1.5 rounded-full text-xs font-medium text-slate-500 dark:text-slate-400 hover:text-white transition">
+          Datos demo
         </button>
         <button onclick="closeApiModal()" class="glass-btn px-4 py-1.5 rounded-full text-xs font-semibold text-slate-800 dark:text-slate-200">
           Cerrar
@@ -404,8 +359,7 @@
     </div>
   </div>
 
-  <!-- Notificaciones Toast -->
-  <div id="toastContainer" class="fixed top-20 right-4 z-[1200] flex flex-col gap-2 pointer-events-none"></div>
+  <div id="toastContainer" class="fixed top-16 right-3 left-3 sm:left-auto z-[1200] flex flex-col items-end gap-2 pointer-events-none"></div>
 
 </body>
 </html>

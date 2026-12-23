@@ -1,61 +1,55 @@
 /**
- * CargaMapa · Controlador de Interfaz (UI): tarjetas, filtros, detalle, modal y toasts
+ * CargaMapa · Controlador de Interfaz Ligero (Paginación incremental + SVGs inline rápidos + Bottom-sheet móvil)
  */
 (function (CM) {
   'use strict';
 
+  // Iconos SVG inline ligeros para tarjetas (evita ejecutar lucide.createIcons sobre cientos de nodos)
+  const ICON_PIN = '<svg class="w-3 h-3 text-slate-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polygon points="3 11 22 2 13 21 11 13 3 11"/></svg>';
+  const ICON_ZAP = '<svg class="w-3 h-3 text-sky-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>';
+  const iconStar = filled => `<svg class="w-4 h-4" viewBox="0 0 24 24" fill="${filled ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="2"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>`;
+  const ICON_CLOSE = '<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>';
+
   function showToast(message, type = 'info') {
     const container = document.getElementById('toastContainer');
     if (!container) return;
+    const dot = { info: 'bg-sky-400', success: 'bg-teal-400', warning: 'bg-amber-400', error: 'bg-rose-400' }[type] || 'bg-sky-400';
     const el = document.createElement('div');
-    const dotColors = {
-      info: 'bg-sky-400',
-      success: 'bg-teal-400',
-      warning: 'bg-amber-400',
-      error: 'bg-rose-400'
-    };
-    const dot = dotColors[type] || dotColors.info;
-    el.className = 'pointer-events-auto glass-elevated px-4 py-2.5 rounded-2xl text-xs sm:text-sm font-medium text-slate-900 dark:text-slate-100 flex items-center gap-2.5 transition-all duration-300 translate-y-2 opacity-0';
-    el.innerHTML = `<span class="w-2 h-2 rounded-full shrink-0 ${dot}"></span><span>${CM.utils.escapeHtml(message)}</span>`;
+    el.className = 'pointer-events-auto glass-elevated px-3.5 py-2 rounded-2xl text-xs font-medium text-slate-900 dark:text-slate-100 flex items-center gap-2 transition-all duration-200 translate-y-1 opacity-0 max-w-full';
+    el.innerHTML = `<span class="w-2 h-2 rounded-full shrink-0 ${dot}"></span><span class="truncate">${CM.utils.escapeHtml(message)}</span>`;
     container.appendChild(el);
-    requestAnimationFrame(() => el.classList.remove('translate-y-2', 'opacity-0'));
+    requestAnimationFrame(() => el.classList.remove('translate-y-1', 'opacity-0'));
     setTimeout(() => {
-      el.classList.add('opacity-0', 'translate-y-1');
-      setTimeout(() => el.remove(), 300);
-    }, 3400);
+      el.classList.add('opacity-0');
+      setTimeout(() => el.remove(), 220);
+    }, 3000);
   }
 
-  function setLoadingState(loading, text = 'Consultando cargadores públicos...') {
+  function setLoadingState(loading, text = 'Cargando...') {
     CM.state.isLoading = loading;
     const badge = document.getElementById('mapLoadingBadge');
     const label = document.getElementById('mapLoadingText');
     const refreshIcon = document.getElementById('refreshIcon');
     if (label) label.textContent = text;
-    if (badge) badge.classList.toggle('hidden', !loading);
-    if (refreshIcon) refreshIcon.classList.toggle('animate-spin', loading);
-    if (loading) {
-      document.getElementById('searchAreaBtn')?.classList.add('hidden');
-    }
+    badge?.classList.toggle('hidden', !loading);
+    refreshIcon?.classList.toggle('animate-spin', loading);
+    if (loading) document.getElementById('searchAreaBtn')?.classList.add('hidden');
   }
 
-  function refreshIcons() {
+  function refreshIcons(rootEl) {
     if (typeof lucide !== 'undefined') {
-      lucide.createIcons();
+      lucide.createIcons(rootEl ? { root: rootEl } : undefined);
     }
   }
 
   function initTheme() {
     const saved = localStorage.getItem(CM.config.STORAGE_KEYS.THEME);
-    if (saved === 'light') {
-      document.documentElement.classList.remove('dark');
-    } else {
-      document.documentElement.classList.add('dark');
-    }
+    document.documentElement.classList.toggle('dark', saved !== 'light');
   }
 
   function toggleTheme() {
     const isDark = document.documentElement.classList.toggle('dark');
-    localStorage.setItem(CM.config.STORAGE_KEYS.THEME, isDark ? 'dark' : 'light');
+    CM.saveSetting(CM.config.STORAGE_KEYS.THEME, isDark ? 'dark' : 'light');
     CM.map.updateMapTiles();
   }
 
@@ -65,30 +59,26 @@
     if (!badge) return;
 
     if (state.isDemo || state.sourceMode === 'demo') {
-      badge.className = 'inline-flex items-center gap-1.5 text-[10px] font-medium px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-700 dark:text-amber-200 border border-amber-400/25 hover:bg-amber-500/25 transition w-fit mt-0.5';
+      badge.className = 'hidden sm:inline-flex items-center gap-1.5 text-[10px] font-medium px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-700 dark:text-amber-200 border border-amber-400/25 w-fit mt-0.5';
       badge.innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-amber-400"></span><span id="dataModeBadgeText">Modo demo</span>';
-    } else {
-      const hasReve = Boolean(state.reveConfig.staticUrl || state.reveConfig.localStations.length > 0);
-      const hasLive = Boolean(state.liveConfig.tomtomApiKey || state.liveConfig.afirDynamicUrl);
-      let label = 'Híbrido · OSM';
-      if (state.sourceMode === 'hybrid') {
-        const parts = [];
-        if (hasReve) parts.push('REVE/NAP');
-        parts.push('OSM');
-        if (state.includeOcmInHybrid && state.ocmApiKey) parts.push('OCM');
-        if (hasLive) parts.push('En vivo');
-        label = `Híbrido · ${parts.join(' + ')}`;
-      } else if (state.sourceMode === 'ocm') {
-        label = 'Open Charge Map';
-      } else if (state.sourceMode === 'osm') {
-        label = 'OpenStreetMap';
-      } else if (state.sourceMode === 'custom') {
-        label = 'Feed propio';
-      }
-
-      badge.className = 'inline-flex items-center gap-1.5 text-[10px] font-medium px-2 py-0.5 rounded-full bg-sky-500/12 text-sky-700 dark:text-sky-200 border border-sky-400/25 hover:bg-sky-500/20 transition w-fit mt-0.5';
-      badge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-sky-400 animate-pulse"></span><span id="dataModeBadgeText">${label}</span>`;
+      return;
     }
+
+    const hasReve = Boolean(state.reveConfig.staticUrl || state.reveConfig.localStations.length);
+    const hasLive = Boolean(state.liveConfig.tomtomApiKey || state.liveConfig.afirDynamicUrl);
+    let label = 'OpenStreetMap';
+    if (state.sourceMode === 'hybrid') {
+      const parts = [];
+      if (hasReve) parts.push('REVE');
+      parts.push('OSM');
+      if (state.includeOcmInHybrid && state.ocmApiKey) parts.push('OCM');
+      if (hasLive) parts.push('Live');
+      label = `Híbrido · ${parts.join('+')}`;
+    } else if (state.sourceMode === 'ocm') label = 'Open Charge Map';
+    else if (state.sourceMode === 'custom') label = 'Feed propio';
+
+    badge.className = 'hidden sm:inline-flex items-center gap-1.5 text-[10px] font-medium px-2 py-0.5 rounded-full bg-sky-500/12 text-sky-700 dark:text-sky-200 border border-sky-400/25 hover:bg-sky-500/20 transition w-fit mt-0.5';
+    badge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-sky-400 animate-pulse"></span><span id="dataModeBadgeText">${label}</span>`;
   }
 
   function renderCityPills() {
@@ -96,70 +86,66 @@
     if (!container) return;
     container.innerHTML = CM.config.CITIES.map(c => {
       const active = CM.state.center.label === c.name;
-      return `<button onclick="selectCity('${c.id}')"
-        class="shrink-0 px-3 py-1 rounded-full text-[11px] font-semibold transition ${
-          active
-            ? 'glass-btn-primary text-white'
-            : 'glass-btn text-slate-700 dark:text-slate-300 hover:text-slate-950 dark:hover:text-white'
-        }">${c.name}</button>`;
+      return `<button onclick="selectCity('${c.id}')" class="shrink-0 px-2.5 sm:px-3 py-1 rounded-full text-[11px] font-semibold transition ${
+        active ? 'glass-btn-primary text-white' : 'glass-btn text-slate-700 dark:text-slate-300'
+      }">${c.name}</button>`;
     }).join('');
   }
 
   function updateFilterChipsUI() {
     const f = CM.state.filters;
-    document.querySelectorAll('.status-filter-btn').forEach(btn => {
-      const active = btn.dataset.status === f.status;
-      btn.className = `status-filter-btn flex-1 py-1 px-2.5 rounded-full text-[11px] font-semibold transition ${
-        active ? 'glass-btn-primary text-white' : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+    document.querySelectorAll('.status-filter-btn').forEach(b => {
+      b.className = `status-filter-btn flex-1 py-1 px-2 rounded-full text-[11px] font-semibold transition ${
+        b.dataset.status === f.status ? 'glass-btn-primary text-white' : 'text-slate-600 dark:text-slate-400'
       }`;
     });
-    document.querySelectorAll('.conn-filter-btn').forEach(btn => {
-      const active = btn.dataset.connector === f.connector;
-      btn.className = `conn-filter-btn px-2.5 py-1 rounded-full text-[11px] font-semibold transition ${
-        active ? 'glass-btn-primary text-white' : 'glass-btn text-slate-700 dark:text-slate-300'
+    document.querySelectorAll('.conn-filter-btn').forEach(b => {
+      b.className = `conn-filter-btn px-2.5 py-1 rounded-full text-[11px] font-semibold transition ${
+        b.dataset.connector === f.connector ? 'glass-btn-primary text-white' : 'glass-btn text-slate-700 dark:text-slate-300'
       }`;
     });
-    document.querySelectorAll('.power-filter-btn').forEach(btn => {
-      const active = Number(btn.dataset.power) === f.minPower;
-      btn.className = `power-filter-btn flex-1 py-1 px-2 rounded-full text-[11px] font-semibold transition ${
-        active ? 'glass-btn-primary text-white' : 'glass-btn text-slate-700 dark:text-slate-300'
+    document.querySelectorAll('.power-filter-btn').forEach(b => {
+      b.className = `power-filter-btn flex-1 py-1 px-2 rounded-full text-[11px] font-semibold transition ${
+        Number(b.dataset.power) === f.minPower ? 'glass-btn-primary text-white' : 'glass-btn text-slate-700 dark:text-slate-300'
       }`;
     });
 
-    let count = 0;
-    if (f.status !== 'all') count++;
-    if (f.connector !== 'all') count++;
-    if (f.minPower > 0) count++;
-    if (f.maxPrice < 0.999) count++;
-    if (f.favoritesOnly) count++;
-
+    const count = (f.status !== 'all') + (f.connector !== 'all') + (f.minPower > 0) + (f.maxPrice < 0.999) + f.favoritesOnly;
     const badge = document.getElementById('activeFilterCount');
     if (badge) {
       badge.textContent = count;
       badge.classList.toggle('hidden', count === 0);
     }
+    document.getElementById('favOnlyBtn')?.classList.toggle('text-amber-400', f.favoritesOnly);
+  }
 
-    const favBtn = document.getElementById('favOnlyBtn');
-    if (favBtn) favBtn.classList.toggle('text-amber-500', f.favoritesOnly);
+  function updateMobileFabLabel() {
+    const text = document.getElementById('mobileViewText');
+    if (!text) return;
+    const n = CM.state.filtered.length;
+    text.textContent = CM.state.mobileView === 'map' ? `Ver lista (${n})` : 'Ver mapa';
   }
 
   function renderSummary() {
     const state = CM.state;
     const list = state.filtered;
     document.getElementById('summaryCount').textContent = list.length;
-    if (list.length === 0) {
+    if (!list.length) {
       document.getElementById('summaryCheapest').textContent = '—';
       document.getElementById('summaryAvailable').textContent = '0';
     } else {
-      const cheapest = Math.min(...list.map(s => s.pricePerKwh));
-      const totalAvail = list.reduce((sum, s) => sum + s.meta.free, 0);
+      let cheapest = Infinity, totalAvail = 0;
+      for (let i = 0; i < list.length; i++) {
+        if (list[i].pricePerKwh < cheapest) cheapest = list[i].pricePerKwh;
+        totalAvail += list[i].meta.free;
+      }
       document.getElementById('summaryCheapest').textContent = cheapest === 0 ? 'Gratis' : `${cheapest.toFixed(2)}€`;
       document.getElementById('summaryAvailable').textContent = totalAvail;
     }
-    const latest = state.stations[0]?.lastUpdated;
     document.getElementById('lastUpdatedLabel').textContent = state.isLoading
-      ? 'Consultando fuente pública...'
-      : `Actualizado: ${CM.utils.formatTime(latest)}`;
+      ? 'Actualizando...'
+      : `Actualizado: ${CM.utils.formatTime(state.stations[0]?.lastUpdated)}`;
+    updateMobileFabLabel();
   }
 
   function renderStationList() {
@@ -169,32 +155,22 @@
     const container = document.getElementById('stationList');
     if (!container) return;
 
-    if (state.isLoading && state.stations.length === 0) {
-      const srcLabel = state.sourceMode === 'hybrid'
-        ? 'REVE/NAP + OpenStreetMap'
-        : (state.sourceMode === 'ocm' ? 'Open Charge Map' : 'OpenStreetMap');
+    if (state.isLoading && !state.stations.length) {
       container.innerHTML = `
-        <div class="flex flex-col items-center justify-center text-center py-16 px-6">
-          <div class="w-12 h-12 rounded-2xl bg-sky-500/15 border border-sky-400/25 flex items-center justify-center text-sky-400 mb-3">
-            <i data-lucide="loader-2" class="w-5 h-5 animate-spin"></i>
-          </div>
+        <div class="flex flex-col items-center justify-center text-center py-14 px-5">
+          <div class="w-10 h-10 rounded-2xl bg-sky-500/15 border border-sky-400/25 flex items-center justify-center text-sky-400 mb-3 animate-pulse">⚡</div>
           <h3 class="font-semibold text-sm text-slate-800 dark:text-slate-100">Cargando estaciones...</h3>
-          <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">${srcLabel} · ${escapeHtml(state.center.label)}</p>
+          <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">${escapeHtml(state.center.label)} y extraradio</p>
         </div>`;
       return;
     }
 
-    if (state.filtered.length === 0) {
+    if (!state.filtered.length) {
       const q = state.filters.search.trim();
       container.innerHTML = `
-        <div class="flex flex-col items-center justify-center text-center py-12 px-6">
-          <div class="w-11 h-11 rounded-2xl glass-card flex items-center justify-center text-slate-400 mb-3">
-            <i data-lucide="search-x" class="w-5 h-5"></i>
-          </div>
+        <div class="flex flex-col items-center justify-center text-center py-12 px-5">
           <h3 class="font-semibold text-sm text-slate-800 dark:text-slate-100">Sin resultados aquí</h3>
-          <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">
-            ${q ? `¿Ir a "${escapeHtml(q)}" en el mapa?` : 'Mueve el mapa o ajusta los filtros.'}
-          </p>
+          <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">${q ? `¿Ir a "${escapeHtml(q)}" en el mapa?` : 'Mueve el mapa o limpia los filtros.'}</p>
           <div class="flex flex-wrap items-center justify-center gap-2 mt-4">
             ${q ? `<button onclick="geocodeCurrentSearch()" class="glass-btn-primary px-4 py-1.5 rounded-full text-white text-xs font-semibold">Ir a "${escapeHtml(q)}"</button>` : ''}
             <button onclick="resetFilters()" class="glass-btn px-4 py-1.5 rounded-full text-slate-800 dark:text-slate-200 text-xs font-semibold">Limpiar</button>
@@ -203,65 +179,66 @@
       return;
     }
 
-    container.innerHTML = state.filtered.map(s => {
+    const slice = state.filtered.slice(0, state.listLimit);
+    const remaining = state.filtered.length - slice.length;
+
+    const cardsHtml = slice.map(s => {
       const isSel = state.selectedId === s.id;
       const isFav = state.favorites.includes(s.id);
       const opClass = OPERATOR_COLORS[s.operator] || 'bg-slate-500/15 text-slate-600 dark:text-slate-300 border border-slate-400/20';
       const connTypes = [...new Set(s.connectors.map(c => c.type))].join(' · ');
-      const isFreePrice = Number(s.pricePerKwh) === 0;
+      const isFree = Number(s.pricePerKwh) === 0;
 
       return `
         <article onclick="selectStation('${escapeHtml(s.id)}', true)"
-          class="group cursor-pointer rounded-2xl p-3.5 glass-card ${isSel ? 'glass-card-active' : ''}">
+          class="cursor-pointer rounded-2xl p-3 glass-card ${isSel ? 'glass-card-active' : ''}">
           <div class="flex items-start justify-between gap-2">
             <div class="min-w-0">
-              <div class="flex items-center gap-1.5 flex-wrap mb-1.5">
+              <div class="flex items-center gap-1.5 flex-wrap mb-1">
                 <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold ${opClass}">${escapeHtml(s.operator)}</span>
-                <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold ${s.meta.badgeClass}">
-                  ${escapeHtml(s.meta.badgeText)}
-                </span>
+                <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold ${s.meta.badgeClass}">${escapeHtml(s.meta.badgeText)}</span>
               </div>
               <h3 class="font-semibold text-sm text-slate-900 dark:text-slate-50 truncate">${escapeHtml(s.name)}</h3>
-              <p class="text-xs text-slate-500 dark:text-slate-400 truncate mt-0.5">${escapeHtml(s.address)}</p>
+              <p class="text-xs text-slate-500 dark:text-slate-400 truncate mt-0.5">${escapeHtml(s.address)} · ${escapeHtml(s.city)}</p>
             </div>
             <button onclick="event.stopPropagation(); toggleFavorite('${escapeHtml(s.id)}')" title="Favorito"
-              class="p-1.5 rounded-full hover:bg-white/10 transition shrink-0 ${isFav ? 'text-amber-400' : 'text-slate-400/60 dark:text-slate-500'}">
-              <i data-lucide="star" class="w-4 h-4 ${isFav ? 'fill-current' : ''}"></i>
+              class="p-1.5 rounded-full hover:bg-white/10 shrink-0 ${isFav ? 'text-amber-400' : 'text-slate-400/60 dark:text-slate-500'}">
+              ${iconStar(isFav)}
             </button>
           </div>
-
-          <div class="flex items-end justify-between mt-3 pt-2.5 border-t border-slate-200/45 dark:border-sky-200/10">
-            <div class="flex items-center gap-3 text-xs text-slate-600 dark:text-slate-300">
-              <span class="inline-flex items-center gap-1 font-medium">
-                <i data-lucide="navigation" class="w-3 h-3 text-slate-400"></i>
-                ${s.meta.distanceKm.toFixed(1)} km
-              </span>
-              <span class="inline-flex items-center gap-1 font-medium">
-                <i data-lucide="zap" class="w-3 h-3 text-sky-400"></i>
-                ${s.meta.maxPowerKw} kW
-              </span>
-              <span class="hidden sm:inline text-[11px] text-slate-400 truncate max-w-[115px]">${escapeHtml(connTypes)}</span>
+          <div class="flex items-end justify-between mt-2.5 pt-2 border-t border-slate-200/45 dark:border-sky-200/10">
+            <div class="flex items-center gap-2.5 text-xs text-slate-600 dark:text-slate-300 min-w-0">
+              <span class="inline-flex items-center gap-1 font-medium shrink-0">${ICON_PIN}${s.meta.distanceKm.toFixed(1)} km</span>
+              <span class="inline-flex items-center gap-1 font-medium shrink-0">${ICON_ZAP}${s.meta.maxPowerKw} kW</span>
+              <span class="text-[11px] text-slate-400 truncate">${escapeHtml(connTypes)}</span>
             </div>
-            <div class="text-right leading-none shrink-0">
-              <span class="text-sm font-bold ${isFreePrice ? 'text-teal-500 dark:text-teal-300' : 'text-slate-900 dark:text-white'}">${formatPrice(s.pricePerKwh, s.priceEstimated)}</span>
-              ${isFreePrice ? '' : '<span class="text-[10px] text-slate-400">/kWh</span>'}
+            <div class="text-right leading-none shrink-0 pl-2">
+              <span class="text-sm font-bold ${isFree ? 'text-teal-500 dark:text-teal-300' : 'text-slate-900 dark:text-white'}">${formatPrice(s.pricePerKwh, s.priceEstimated)}</span>
+              ${isFree ? '' : '<span class="text-[10px] text-slate-400">/kWh</span>'}
             </div>
           </div>
         </article>`;
     }).join('');
+
+    const moreBtnHtml = remaining > 0
+      ? `<button onclick="loadMoreStations()" class="w-full py-2.5 rounded-2xl glass-btn text-xs font-semibold text-sky-700 dark:text-sky-200">Mostrar más (${remaining} restantes)</button>`
+      : '';
+
+    container.innerHTML = cardsHtml + moreBtnHtml;
   }
 
   function renderDetailPanel(s) {
     const state = CM.state;
     const { escapeHtml, formatPrice, formatTime } = CM.utils;
-    const { OPERATOR_COLORS } = CM.config;
     const panel = document.getElementById('detailPanel');
     if (!panel) return;
 
     const isFav = state.favorites.includes(s.id);
-    const opClass = OPERATOR_COLORS[s.operator] || 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300';
+    const opClass = CM.config.OPERATOR_COLORS[s.operator] || 'bg-slate-500/15 text-slate-600 dark:text-slate-300 border border-slate-400/20';
     const mapsUrl = `https://www.google.com/maps/dir/?api=1&destination=${s.lat},${s.lng}`;
-    const isFreePrice = Number(s.pricePerKwh) === 0;
+    const isFree = Number(s.pricePerKwh) === 0;
+    const isChecking = state.liveCheckingId === s.id;
+    const hasLive = Boolean((state.liveConfig.tomtomApiKey || '').trim() || (state.liveConfig.afirDynamicUrl || '').trim());
 
     const connectorsHtml = s.connectors.map(c => {
       const badge = (c.status === 'Libre' || c.status === 'Operativo')
@@ -285,128 +262,109 @@
     }).join('');
 
     const amenitiesHtml = (s.amenities || []).map(a =>
-      `<span class="px-2.5 py-1 rounded-full bg-white/50 dark:bg-abyss-950/45 border border-slate-200/50 dark:border-sky-200/10 text-[11px] font-medium text-slate-600 dark:text-slate-300">${escapeHtml(a)}</span>`
+      `<span class="px-2.5 py-0.5 rounded-full bg-white/50 dark:bg-abyss-950/45 border border-slate-200/50 dark:border-sky-200/10 text-[11px] text-slate-600 dark:text-slate-300">${escapeHtml(a)}</span>`
     ).join('');
 
-    const tariffTitle = state.isDemo
-      ? 'Tarifa simulada'
-      : (s.priceEstimated ? 'Tarifa orientativa' : 'Tarifa pública');
-
-    const sourceFooterLabel = state.isDemo
-      ? 'Datos locales'
-      : (s.sourceName || 'API pública');
-
-    const isCheckingLive = state.liveCheckingId === s.id;
-    const hasLiveProvider = Boolean((state.liveConfig.tomtomApiKey || '').trim() || (state.liveConfig.afirDynamicUrl || '').trim());
-    const liveBadgeHtml = s.liveProvider
-      ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-teal-500/20 text-teal-700 dark:text-teal-200 border border-teal-400/35">En vivo · ${escapeHtml(s.liveProvider)}</span>`
-      : '';
-
     panel.innerHTML = `
-      <div class="px-4 py-3.5 border-b border-slate-200/50 dark:border-sky-200/10 flex items-start justify-between gap-2">
+      <div class="sm:hidden flex justify-center pt-2 pb-0.5" onclick="closeDetailPanel()">
+        <span class="w-10 h-1 rounded-full bg-slate-400/40"></span>
+      </div>
+      <div class="px-4 py-3 border-b border-slate-200/50 dark:border-sky-200/10 flex items-start justify-between gap-2">
         <div class="min-w-0">
-          <div class="flex items-center gap-1.5 flex-wrap mb-1.5">
+          <div class="flex items-center gap-1.5 flex-wrap mb-1">
             <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold ${opClass}">${escapeHtml(s.operator)}</span>
             <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold ${s.meta.badgeClass}">${escapeHtml(s.meta.badgeText)}</span>
-            ${liveBadgeHtml}
+            ${s.liveProvider ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-teal-500/20 text-teal-700 dark:text-teal-200 border border-teal-400/35">En vivo · ${escapeHtml(s.liveProvider)}</span>` : ''}
           </div>
           <h3 class="font-bold text-sm sm:text-base text-slate-900 dark:text-white leading-snug">${escapeHtml(s.name)}</h3>
-          <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">${escapeHtml(s.address)}, ${escapeHtml(s.city)} · ${s.meta.distanceKm.toFixed(1)} km</p>
+          <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5 truncate">${escapeHtml(s.address)}, ${escapeHtml(s.city)} · ${s.meta.distanceKm.toFixed(1)} km</p>
         </div>
         <div class="flex items-center gap-1 shrink-0">
-          <button onclick="toggleFavorite('${escapeHtml(s.id)}')" class="p-1.5 rounded-full hover:bg-white/10 ${isFav ? 'text-amber-400' : 'text-slate-400'}">
-            <i data-lucide="star" class="w-4 h-4 ${isFav ? 'fill-current' : ''}"></i>
-          </button>
-          <button onclick="closeDetailPanel()" class="p-1.5 rounded-full hover:bg-white/10 text-slate-400">
-            <i data-lucide="x" class="w-4 h-4"></i>
-          </button>
+          <button onclick="toggleFavorite('${escapeHtml(s.id)}')" class="p-2 rounded-full hover:bg-white/10 ${isFav ? 'text-amber-400' : 'text-slate-400'}">${iconStar(isFav)}</button>
+          <button onclick="closeDetailPanel()" class="p-2 rounded-full hover:bg-white/10 text-slate-400">${ICON_CLOSE}</button>
         </div>
       </div>
 
-      <div class="p-4 overflow-y-auto custom-scroll space-y-4">
-        <div class="p-3.5 rounded-2xl bg-sky-500/10 border border-sky-400/25 flex items-center justify-between gap-2">
+      <div class="p-3.5 sm:p-4 overflow-y-auto custom-scroll space-y-3.5">
+        <div class="p-3 rounded-2xl bg-sky-500/10 border border-sky-400/25 flex items-center justify-between gap-2">
           <div class="min-w-0">
-            <div class="text-[10px] font-semibold text-sky-700 dark:text-sky-300 uppercase tracking-widest">${tariffTitle}</div>
+            <div class="text-[10px] font-semibold text-sky-700 dark:text-sky-300 uppercase tracking-widest">${state.isDemo ? 'Tarifa demo' : (s.priceEstimated ? 'Tarifa orientativa' : 'Tarifa pública')}</div>
             <div class="text-xs text-slate-600 dark:text-slate-300 mt-0.5 truncate">${escapeHtml(s.tariffNote || 'Según operador')}</div>
           </div>
           <div class="text-right shrink-0">
-            <div class="text-lg font-bold text-slate-900 dark:text-sky-200">${formatPrice(s.pricePerKwh, s.priceEstimated)}</div>
-            ${isFreePrice ? '' : '<div class="text-[10px] font-medium text-sky-600 dark:text-sky-300/80">/kWh</div>'}
+            <div class="text-base sm:text-lg font-bold text-slate-900 dark:text-sky-200">${formatPrice(s.pricePerKwh, s.priceEstimated)}</div>
+            ${isFree ? '' : '<div class="text-[10px] text-sky-600 dark:text-sky-300/80">/kWh</div>'}
           </div>
         </div>
 
-        <!-- Consulta de disponibilidad en vivo bajo demanda (TomTom / AFIR Dinámico) -->
         <div>
           <div class="flex items-center justify-between gap-2 mb-2">
             <h4 class="text-[10px] font-semibold uppercase tracking-widest text-slate-500 dark:text-slate-400">Conectores (${s.connectors.length})</h4>
-            <button onclick="checkLiveAvailability('${escapeHtml(s.id)}')" ${isCheckingLive ? 'disabled' : ''}
-              class="glass-btn inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold text-sky-700 dark:text-sky-200 hover:border-sky-400/40 disabled:opacity-60">
-              <i data-lucide="${isCheckingLive ? 'loader-2' : 'radio'}" class="w-3 h-3 ${isCheckingLive ? 'animate-spin' : 'text-teal-400'}"></i>
-              <span>${isCheckingLive ? 'Consultando...' : (hasLiveProvider ? 'Ver en vivo' : 'Activar en vivo')}</span>
+            <button onclick="checkLiveAvailability('${escapeHtml(s.id)}')" ${isChecking ? 'disabled' : ''}
+              class="glass-btn inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-semibold text-sky-700 dark:text-sky-200 disabled:opacity-60">
+              <span class="w-2 h-2 rounded-full ${isChecking ? 'bg-sky-400 animate-ping' : 'bg-teal-400'}"></span>
+              <span>${isChecking ? 'Consultando...' : (hasLive ? 'Ver en vivo' : 'Activar en vivo')}</span>
             </button>
           </div>
-          <div class="space-y-2 max-h-44 overflow-y-auto custom-scroll pr-0.5">${connectorsHtml}</div>
+          <div class="space-y-1.5 max-h-40 overflow-y-auto custom-scroll pr-0.5">${connectorsHtml}</div>
         </div>
 
-        ${amenitiesHtml ? `
-        <div>
-          <h4 class="text-[10px] font-semibold uppercase tracking-widest text-slate-500 dark:text-slate-400 mb-2">Detalles</h4>
-          <div class="flex flex-wrap gap-1.5">${amenitiesHtml}</div>
-        </div>` : ''}
+        ${amenitiesHtml ? `<div class="flex flex-wrap gap-1.5">${amenitiesHtml}</div>` : ''}
 
-        <div class="text-[11px] text-slate-400 flex items-center justify-between pt-1">
+        <div class="text-[11px] text-slate-400 flex items-center justify-between">
           <span>${formatTime(s.lastUpdated)}</span>
           ${s.sourceUrl
-            ? `<a href="${escapeHtml(s.sourceUrl)}" target="_blank" rel="noopener noreferrer" class="text-sky-600 dark:text-sky-300 font-medium hover:underline">${escapeHtml(sourceFooterLabel)} ↗</a>`
-            : `<span>${escapeHtml(sourceFooterLabel)}</span>`}
+            ? `<a href="${escapeHtml(s.sourceUrl)}" target="_blank" rel="noopener noreferrer" class="text-sky-600 dark:text-sky-300 font-medium hover:underline">${escapeHtml(s.sourceName || 'Fuente')} ↗</a>`
+            : `<span>${escapeHtml(s.sourceName || 'Local')}</span>`}
         </div>
       </div>
 
-      <div class="px-4 py-3 border-t border-slate-200/50 dark:border-sky-200/10">
+      <div class="px-4 pt-2.5 pb-1 border-t border-slate-200/50 dark:border-sky-200/10">
         <a href="${mapsUrl}" target="_blank" rel="noopener noreferrer"
           class="glass-btn-primary w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-full text-white text-xs font-semibold">
-          <i data-lucide="navigation-2" class="w-3.5 h-3.5"></i>
           Abrir ruta en Google Maps
         </a>
-      </div>
-    `;
+      </div>`;
+
     panel.classList.remove('hidden');
+    // En móvil ocultamos el botón flotante Lista/Mapa mientras la hoja de detalle está abierta para que no se solapen
+    if (window.innerWidth < 1024) {
+      document.getElementById('mobileViewToggle')?.classList.add('hidden');
+    }
   }
 
-  function applyFiltersAndRender() {
+  function applyFiltersAndRender(resetPage = true) {
     const state = CM.state;
+    if (resetPage) state.listLimit = CM.config.LIST_PAGE_SIZE;
     const f = state.filters;
     const q = f.search.trim().toLowerCase();
 
-    const enriched = state.stations.map(s => ({
-      ...s,
-      meta: CM.utils.computeStationMeta(s)
-    }));
+    const out = [];
+    for (let i = 0; i < state.stations.length; i++) {
+      const raw = state.stations[i];
+      if (f.favoritesOnly && !state.favorites.includes(raw.id)) continue;
+      if (f.connector !== 'all' && !raw.connectors.some(c => c.type === f.connector)) continue;
+      if (f.maxPrice < 0.999 && Number(raw.pricePerKwh) > f.maxPrice + 0.0001) continue;
+      if (q && !`${raw.name} ${raw.operator} ${raw.address} ${raw.city}`.toLowerCase().includes(q)) continue;
 
-    state.filtered = enriched.filter(s => {
-      if (f.favoritesOnly && !state.favorites.includes(s.id)) return false;
-      if (f.status === 'available' && s.meta.free === 0) return false;
-      if (f.connector !== 'all' && !s.connectors.some(c => c.type === f.connector)) return false;
-      if (f.minPower > 0 && s.meta.maxPowerKw < f.minPower) return false;
-      if (f.maxPrice < 0.999 && Number(s.pricePerKwh) > f.maxPrice + 0.0001) return false;
-      if (q) {
-        const hay = `${s.name} ${s.operator} ${s.address} ${s.city}`.toLowerCase();
-        if (!hay.includes(q)) return false;
-      }
-      return true;
-    });
+      const meta = CM.utils.computeStationMeta(raw);
+      if (f.status === 'available' && meta.free === 0) continue;
+      if (f.minPower > 0 && meta.maxPowerKw < f.minPower) continue;
 
-    state.filtered.sort((a, b) => {
+      out.push({ ...raw, meta });
+    }
+
+    out.sort((a, b) => {
       if (f.sort === 'price') return a.pricePerKwh - b.pricePerKwh || a.meta.distanceKm - b.meta.distanceKm;
       if (f.sort === 'power') return b.meta.maxPowerKw - a.meta.maxPowerKw || a.meta.distanceKm - b.meta.distanceKm;
       return a.meta.distanceKm - b.meta.distanceKm;
     });
 
+    state.filtered = out;
     updateFilterChipsUI();
     renderSummary();
     renderStationList();
     CM.map.renderMarkers();
-    refreshIcons();
   }
 
   function selectStation(id, fromList = false) {
@@ -416,20 +374,21 @@
       || state.stations.map(x => ({ ...x, meta: CM.utils.computeStationMeta(x) })).find(x => x.id === id);
     if (!station) return;
 
-    if (fromList && window.innerWidth < 1024) {
-      setMobileView('map');
-    }
+    if (fromList && window.innerWidth < 1024) setMobileView('map');
+    document.getElementById('filterBar')?.classList.add('hidden');
 
     CM.map.focusStation(station.lat, station.lng);
     renderStationList();
     CM.map.renderMarkers();
     renderDetailPanel(station);
-    refreshIcons();
   }
 
   function closeDetailPanel() {
     CM.state.selectedId = null;
     document.getElementById('detailPanel')?.classList.add('hidden');
+    if (window.innerWidth < 1024) {
+      document.getElementById('mobileViewToggle')?.classList.remove('hidden');
+    }
     renderStationList();
     CM.map.renderMarkers();
   }
@@ -439,28 +398,30 @@
     const sidebar = document.getElementById('sidebarPanel');
     const overlays = document.getElementById('mapOverlays');
     const icon = document.getElementById('mobileViewIcon');
-    const text = document.getElementById('mobileViewText');
 
     if (window.innerWidth >= 1024) {
       sidebar?.classList.remove('hidden');
+      sidebar?.classList.add('flex');
       overlays?.classList.remove('hidden');
-      CM.map.invalidateSize(150);
+      CM.map.invalidateSize(120);
       return;
     }
 
     if (mode === 'map') {
       sidebar?.classList.add('hidden');
+      sidebar?.classList.remove('flex');
       overlays?.classList.remove('hidden');
-      icon.setAttribute('data-lucide', 'list');
-      text.textContent = 'Ver lista';
-      CM.map.invalidateSize(120);
+      icon?.setAttribute('data-lucide', 'list');
+      CM.map.invalidateSize(100);
     } else {
+      closeDetailPanel();
       sidebar?.classList.remove('hidden');
+      sidebar?.classList.add('flex');
       overlays?.classList.add('hidden');
-      icon.setAttribute('data-lucide', 'map');
-      text.textContent = 'Ver mapa';
+      icon?.setAttribute('data-lucide', 'map');
     }
-    refreshIcons();
+    updateMobileFabLabel();
+    refreshIcons(document.getElementById('mobileViewToggle'));
   }
 
   function toggleMobileView() {
@@ -482,23 +443,12 @@
 
     const localBadge = document.getElementById('reveLocalFileStatus');
     if (localBadge) {
-      localBadge.textContent = state.reveConfig.localStations.length > 0
-        ? `Cargado: ${state.reveConfig.localFileName} (${state.reveConfig.localStations.length} puntos)`
-        : 'Opcional: sube un .xml (DATEX II), .json (OCPI) o .geojson del NAP';
-    }
-
-    const proxyBadge = document.getElementById('proxyStatusBadge');
-    if (proxyBadge) {
-      CM.live.detectLocalProxy().then(ok => {
-        proxyBadge.textContent = ok
-          ? 'Conexión directa + Proxy local activo (OSM, OCM, TomTom y feeds REVE/NAP)'
-          : 'Conexión directa activa · OpenStreetMap, Open Charge Map y TomTom funcionan sin servidor';
-        proxyBadge.className = 'text-[11px] font-medium px-3 py-1.5 rounded-xl border bg-teal-500/15 border-teal-400/30 text-teal-700 dark:text-teal-200';
-      });
+      localBadge.textContent = state.reveConfig.localStations.length
+        ? `Cargado: ${state.reveConfig.localFileName} (${state.reveConfig.localStations.length})`
+        : 'Opcional: fichero .xml / .json / .geojson del NAP';
     }
 
     document.getElementById('apiModal')?.classList.remove('hidden');
-    refreshIcons();
   }
 
   function closeApiModal() {
@@ -507,12 +457,9 @@
 
   function clearSearchInputs() {
     CM.state.filters.search = '';
-    const d = document.getElementById('searchInputDesktop');
-    const m = document.getElementById('searchInputMobile');
-    if (d) d.value = '';
-    if (m) m.value = '';
-    document.getElementById('clearSearchDesktop')?.classList.add('hidden');
-    document.getElementById('clearSearchMobile')?.classList.add('hidden');
+    const input = document.getElementById('searchInput');
+    if (input) input.value = '';
+    document.getElementById('clearSearchBtn')?.classList.add('hidden');
   }
 
   CM.ui = {
@@ -524,6 +471,7 @@
     updateModeBadge,
     renderCityPills,
     applyFiltersAndRender,
+    renderStationList,
     renderDetailPanel,
     selectStation,
     closeDetailPanel,

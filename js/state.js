@@ -1,94 +1,64 @@
 /**
- * CargaMapa · Estado centralizado (Arquitectura Híbrida: REVE/NAP + OSM + Live AFIR/TomTom)
+ * CargaMapa · Estado centralizado ligero
  */
 (function (CM) {
   'use strict';
 
   const { STORAGE_KEYS } = CM.config;
 
-  function loadJsonStorage(key, fallback) {
-    try {
-      const raw = localStorage.getItem(key);
-      return raw ? JSON.parse(raw) : fallback;
-    } catch {
-      return fallback;
-    }
-  }
+  const getStr = (k, fb = '') => {
+    try { return localStorage.getItem(k) ?? fb; } catch { return fb; }
+  };
+  const getJson = (k, fb) => {
+    try { const r = localStorage.getItem(k); return r ? JSON.parse(r) : fb; } catch { return fb; }
+  };
 
-  function loadStringStorage(key, fallback = '') {
-    try {
-      const val = localStorage.getItem(key);
-      return val !== null ? val : fallback;
-    } catch {
-      return fallback;
-    }
-  }
-
-  const state = {
-    // 'hybrid' (REVE/NAP + OSM + OCM opcional) | 'osm' | 'ocm' | 'custom' | 'demo'
-    sourceMode: loadStringStorage(STORAGE_KEYS.SOURCE_MODE, 'hybrid'),
+  CM.state = {
+    sourceMode: getStr(STORAGE_KEYS.SOURCE_MODE, 'hybrid'),
     isDemo: false,
     isLoading: false,
-    basemap: loadStringStorage(STORAGE_KEYS.BASEMAP, 'esri'),
-    ocmApiKey: loadStringStorage(STORAGE_KEYS.OCM_KEY) || CM.config.DEFAULT_OCM_API_KEY,
-    includeOcmInHybrid: loadStringStorage(STORAGE_KEYS.INCLUDE_OCM_IN_HYBRID, 'true') !== 'false',
-
-    // Feeds oficiales estáticos (REVE / NAP / datos.gob.es)
+    basemap: getStr(STORAGE_KEYS.BASEMAP, 'esri'),
+    ocmApiKey: getStr(STORAGE_KEYS.OCM_KEY) || CM.config.DEFAULT_OCM_API_KEY,
+    includeOcmInHybrid: getStr(STORAGE_KEYS.INCLUDE_OCM_IN_HYBRID, 'true') !== 'false',
     reveConfig: {
-      staticUrl: loadStringStorage(STORAGE_KEYS.REVE_STATIC_URL, ''),
-      authHeader: loadStringStorage(STORAGE_KEYS.REVE_AUTH_HEADER, ''),
-      authValue: loadStringStorage(STORAGE_KEYS.REVE_AUTH_VALUE, ''),
-      localStations: [], // Cargadas desde fichero local .xml/.json/.geojson del NAP/REVE
+      staticUrl: getStr(STORAGE_KEYS.REVE_STATIC_URL),
+      authHeader: getStr(STORAGE_KEYS.REVE_AUTH_HEADER),
+      authValue: getStr(STORAGE_KEYS.REVE_AUTH_VALUE),
+      localStations: [],
       localFileName: ''
     },
-
-    // Capa dinámica en vivo bajo demanda (AFIR DATEX II / OCPI o TomTom Free Tier)
     liveConfig: {
-      afirDynamicUrl: loadStringStorage(STORAGE_KEYS.AFIR_DYNAMIC_URL, ''),
-      tomtomApiKey: loadStringStorage(STORAGE_KEYS.TOMTOM_KEY) || CM.config.DEFAULT_TOMTOM_API_KEY
+      afirDynamicUrl: getStr(STORAGE_KEYS.AFIR_DYNAMIC_URL),
+      tomtomApiKey: getStr(STORAGE_KEYS.TOMTOM_KEY) || CM.config.DEFAULT_TOMTOM_API_KEY
     },
-
-    // Estado de disponibilidad en vivo por estación (id -> { updatedAt, provider, connectors })
     liveCheckingId: null,
-    proxyAvailable: null, // Detectado automáticamente si se sirve con server/proxy.mjs
-
+    proxyAvailable: null,
     apiConfig: { url: '', headerName: '', headerValue: '' },
     stations: [],
     filtered: [],
+    listLimit: CM.config.LIST_PAGE_SIZE,
     selectedId: null,
-    center: { lat: 40.4168, lng: -3.7038, label: 'Madrid', radiusKm: 8 },
+    center: { lat: 40.4168, lng: -3.7038, label: 'Madrid', radiusKm: 24 },
+    lastFetchedBBox: null,
     lastFetchedCenter: null,
     userLocation: null,
-    favorites: loadJsonStorage(STORAGE_KEYS.FAVORITES, []),
+    favorites: getJson(STORAGE_KEYS.FAVORITES, []),
     filters: {
       search: '',
-      status: 'all', // 'all' | 'available'
-      connector: 'all', // 'all' | 'CCS2' | 'Tipo 2' | 'CHAdeMO'
+      status: 'all',
+      connector: 'all',
       minPower: 0,
       maxPrice: 1.00,
-      sort: 'distance', // 'distance' | 'price' | 'power'
+      sort: 'distance',
       favoritesOnly: false
     },
-    mobileView: 'list' // 'list' | 'map'
+    mobileView: 'map' // En móvil priorizamos mostrar el mapa interactivo de entrada
   };
 
-  function saveFavorites() {
-    try {
-      localStorage.setItem(STORAGE_KEYS.FAVORITES, JSON.stringify(state.favorites));
-    } catch {
-      // Ignorar errores de almacenamiento privado
-    }
-  }
-
-  function saveSetting(storageKey, value) {
-    try {
-      localStorage.setItem(storageKey, String(value ?? ''));
-    } catch {
-      // Ignorar errores de almacenamiento privado
-    }
-  }
-
-  CM.state = state;
-  CM.saveFavorites = saveFavorites;
-  CM.saveSetting = saveSetting;
+  CM.saveFavorites = () => {
+    try { localStorage.setItem(STORAGE_KEYS.FAVORITES, JSON.stringify(CM.state.favorites)); } catch {}
+  };
+  CM.saveSetting = (k, v) => {
+    try { localStorage.setItem(k, String(v ?? '')); } catch {}
+  };
 })(window.CargaMapa = window.CargaMapa || {});

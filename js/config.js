@@ -1,17 +1,18 @@
 /**
- * CargaMapa · Configuración global, ciudades, operadores y fuentes públicas
+ * CargaMapa · Configuración global, áreas metropolitanas y fuentes públicas
  */
 (function (CM) {
   'use strict';
 
+  // Radios metropolitanos amplios para cubrir tanto el centro como todo el extraradio
   const CITIES = [
-    { id: 'Madrid', name: 'Madrid', lat: 40.4168, lng: -3.7038, zoom: 13, radiusKm: 8 },
-    { id: 'Barcelona', name: 'Barcelona', lat: 41.3874, lng: 2.1686, zoom: 13, radiusKm: 8 },
-    { id: 'Salamanca', name: 'Salamanca', lat: 40.9701, lng: -5.6635, zoom: 14, radiusKm: 7 },
-    { id: 'Valencia', name: 'Valencia', lat: 39.4699, lng: -0.3763, zoom: 13, radiusKm: 8 },
-    { id: 'Sevilla', name: 'Sevilla', lat: 37.3891, lng: -5.9845, zoom: 13, radiusKm: 8 },
-    { id: 'Bilbao', name: 'Bilbao', lat: 43.2630, lng: -2.9350, zoom: 13, radiusKm: 8 },
-    { id: 'Malaga', name: 'Málaga', lat: 36.7213, lng: -4.4214, zoom: 13, radiusKm: 8 }
+    { id: 'Madrid', name: 'Madrid', lat: 40.4168, lng: -3.7038, zoom: 11, radiusKm: 24 },
+    { id: 'Barcelona', name: 'Barcelona', lat: 41.3874, lng: 2.1686, zoom: 11, radiusKm: 22 },
+    { id: 'Valencia', name: 'Valencia', lat: 39.4699, lng: -0.3763, zoom: 12, radiusKm: 18 },
+    { id: 'Sevilla', name: 'Sevilla', lat: 37.3891, lng: -5.9845, zoom: 12, radiusKm: 18 },
+    { id: 'Bilbao', name: 'Bilbao', lat: 43.2630, lng: -2.9350, zoom: 12, radiusKm: 18 },
+    { id: 'Malaga', name: 'Málaga', lat: 36.7213, lng: -4.4214, zoom: 12, radiusKm: 18 },
+    { id: 'Salamanca', name: 'Salamanca', lat: 40.9701, lng: -5.6635, zoom: 13, radiusKm: 12 }
   ];
 
   const OPERATOR_COLORS = {
@@ -57,9 +58,6 @@
     INCLUDE_OCM_IN_HYBRID: 'cargamapa_hybrid_ocm'
   };
 
-  const CACHE_TTL_MS = 5 * 60 * 1000; // 5 minutos (datos estáticos)
-  const LIVE_CACHE_TTL_MS = 90 * 1000; // 90 segundos (disponibilidad en vivo)
-
   CM.config = {
     CITIES,
     OPERATOR_COLORS,
@@ -67,7 +65,9 @@
     DEFAULT_OCM_API_KEY,
     DEFAULT_TOMTOM_API_KEY,
     STORAGE_KEYS,
-    CACHE_TTL_MS,
-    LIVE_CACHE_TTL_MS
+    CACHE_TTL_MS: 5 * 60 * 1000,
+    LIVE_CACHE_TTL_MS: 90 * 1000,
+    MAX_POOL_STATIONS: 1800,
+    LIST_PAGE_SIZE: 50
   };
 })(window.CargaMapa = window.CargaMapa || {});

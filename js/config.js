@@ -41,23 +41,33 @@
   ];
 
   const DEFAULT_OCM_API_KEY = '3097f454-48bf-4c69-b184-f4635301b97e';
+  const DEFAULT_TOMTOM_API_KEY = 'DWyB4OPIwlMynk0n2Sqnhca8LN0L5tbr';
 
   const STORAGE_KEYS = {
     THEME: 'cargamapa_theme',
     FAVORITES: 'cargamapa_favs',
     BASEMAP: 'cargamapa_basemap',
     OCM_KEY: 'cargamapa_ocm_key',
-    SOURCE_MODE: 'cargamapa_source_mode'
+    SOURCE_MODE: 'cargamapa_source_mode',
+    REVE_STATIC_URL: 'cargamapa_reve_static_url',
+    REVE_AUTH_HEADER: 'cargamapa_reve_auth_header',
+    REVE_AUTH_VALUE: 'cargamapa_reve_auth_value',
+    AFIR_DYNAMIC_URL: 'cargamapa_afir_dynamic_url',
+    TOMTOM_KEY: 'cargamapa_tomtom_key',
+    INCLUDE_OCM_IN_HYBRID: 'cargamapa_hybrid_ocm'
   };
 
-  const CACHE_TTL_MS = 5 * 60 * 1000; // 5 minutos
+  const CACHE_TTL_MS = 5 * 60 * 1000; // 5 minutos (datos estáticos)
+  const LIVE_CACHE_TTL_MS = 90 * 1000; // 90 segundos (disponibilidad en vivo)
 
   CM.config = {
     CITIES,
     OPERATOR_COLORS,
     OVERPASS_ENDPOINTS,
     DEFAULT_OCM_API_KEY,
+    DEFAULT_TOMTOM_API_KEY,
     STORAGE_KEYS,
-    CACHE_TTL_MS
+    CACHE_TTL_MS,
+    LIVE_CACHE_TTL_MS
   };
 })(window.CargaMapa = window.CargaMapa || {});

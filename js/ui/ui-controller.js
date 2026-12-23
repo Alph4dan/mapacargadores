@@ -68,9 +68,24 @@
       badge.className = 'inline-flex items-center gap-1.5 text-[10px] font-medium px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-700 dark:text-amber-200 border border-amber-400/25 hover:bg-amber-500/25 transition w-fit mt-0.5';
       badge.innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-amber-400"></span><span id="dataModeBadgeText">Modo demo</span>';
     } else {
-      const label = state.sourceMode === 'ocm'
-        ? 'Open Charge Map'
-        : (state.sourceMode === 'custom' ? 'API propia' : 'OpenStreetMap');
+      const hasReve = Boolean(state.reveConfig.staticUrl || state.reveConfig.localStations.length > 0);
+      const hasLive = Boolean(state.liveConfig.tomtomApiKey || state.liveConfig.afirDynamicUrl);
+      let label = 'Híbrido · OSM';
+      if (state.sourceMode === 'hybrid') {
+        const parts = [];
+        if (hasReve) parts.push('REVE/NAP');
+        parts.push('OSM');
+        if (state.includeOcmInHybrid && state.ocmApiKey) parts.push('OCM');
+        if (hasLive) parts.push('En vivo');
+        label = `Híbrido · ${parts.join(' + ')}`;
+      } else if (state.sourceMode === 'ocm') {
+        label = 'Open Charge Map';
+      } else if (state.sourceMode === 'osm') {
+        label = 'OpenStreetMap';
+      } else if (state.sourceMode === 'custom') {
+        label = 'Feed propio';
+      }
+
       badge.className = 'inline-flex items-center gap-1.5 text-[10px] font-medium px-2 py-0.5 rounded-full bg-sky-500/12 text-sky-700 dark:text-sky-200 border border-sky-400/25 hover:bg-sky-500/20 transition w-fit mt-0.5';
       badge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-sky-400 animate-pulse"></span><span id="dataModeBadgeText">${label}</span>`;
     }
@@ -155,7 +170,9 @@
     if (!container) return;
 
     if (state.isLoading && state.stations.length === 0) {
-      const srcLabel = state.sourceMode === 'ocm' ? 'Open Charge Map' : 'OpenStreetMap';
+      const srcLabel = state.sourceMode === 'hybrid'
+        ? 'REVE/NAP + OpenStreetMap'
+        : (state.sourceMode === 'ocm' ? 'Open Charge Map' : 'OpenStreetMap');
       container.innerHTML = `
         <div class="flex flex-col items-center justify-center text-center py-16 px-6">
           <div class="w-12 h-12 rounded-2xl bg-sky-500/15 border border-sky-400/25 flex items-center justify-center text-sky-400 mb-3">
@@ -279,12 +296,19 @@
       ? 'Datos locales'
       : (s.sourceName || 'API pública');
 
+    const isCheckingLive = state.liveCheckingId === s.id;
+    const hasLiveProvider = Boolean((state.liveConfig.tomtomApiKey || '').trim() || (state.liveConfig.afirDynamicUrl || '').trim());
+    const liveBadgeHtml = s.liveProvider
+      ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-teal-500/20 text-teal-700 dark:text-teal-200 border border-teal-400/35">En vivo · ${escapeHtml(s.liveProvider)}</span>`
+      : '';
+
     panel.innerHTML = `
       <div class="px-4 py-3.5 border-b border-slate-200/50 dark:border-sky-200/10 flex items-start justify-between gap-2">
         <div class="min-w-0">
           <div class="flex items-center gap-1.5 flex-wrap mb-1.5">
             <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold ${opClass}">${escapeHtml(s.operator)}</span>
             <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold ${s.meta.badgeClass}">${escapeHtml(s.meta.badgeText)}</span>
+            ${liveBadgeHtml}
           </div>
           <h3 class="font-bold text-sm sm:text-base text-slate-900 dark:text-white leading-snug">${escapeHtml(s.name)}</h3>
           <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">${escapeHtml(s.address)}, ${escapeHtml(s.city)} · ${s.meta.distanceKm.toFixed(1)} km</p>
@@ -311,8 +335,16 @@
           </div>
         </div>
 
+        <!-- Consulta de disponibilidad en vivo bajo demanda (TomTom / AFIR Dinámico) -->
         <div>
-          <h4 class="text-[10px] font-semibold uppercase tracking-widest text-slate-500 dark:text-slate-400 mb-2">Conectores (${s.connectors.length})</h4>
+          <div class="flex items-center justify-between gap-2 mb-2">
+            <h4 class="text-[10px] font-semibold uppercase tracking-widest text-slate-500 dark:text-slate-400">Conectores (${s.connectors.length})</h4>
+            <button onclick="checkLiveAvailability('${escapeHtml(s.id)}')" ${isCheckingLive ? 'disabled' : ''}
+              class="glass-btn inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold text-sky-700 dark:text-sky-200 hover:border-sky-400/40 disabled:opacity-60">
+              <i data-lucide="${isCheckingLive ? 'loader-2' : 'radio'}" class="w-3 h-3 ${isCheckingLive ? 'animate-spin' : 'text-teal-400'}"></i>
+              <span>${isCheckingLive ? 'Consultando...' : (hasLiveProvider ? 'Ver en vivo' : 'Activar en vivo')}</span>
+            </button>
+          </div>
           <div class="space-y-2 max-h-44 overflow-y-auto custom-scroll pr-0.5">${connectorsHtml}</div>
         </div>
 
@@ -436,8 +468,35 @@
   }
 
   function openApiModal() {
-    const ocmInput = document.getElementById('ocmApiKeyInput');
-    if (ocmInput) ocmInput.value = CM.state.ocmApiKey || '';
+    const state = CM.state;
+    const setVal = (id, val) => { const el = document.getElementById(id); if (el) el.value = val || ''; };
+    setVal('reveStaticUrlInput', state.reveConfig.staticUrl);
+    setVal('reveAuthHeaderInput', state.reveConfig.authHeader);
+    setVal('reveAuthValueInput', state.reveConfig.authValue);
+    setVal('tomtomApiKeyInput', state.liveConfig.tomtomApiKey);
+    setVal('afirDynamicUrlInput', state.liveConfig.afirDynamicUrl);
+    setVal('ocmApiKeyInput', state.ocmApiKey);
+
+    const chk = document.getElementById('includeOcmCheckbox');
+    if (chk) chk.checked = Boolean(state.includeOcmInHybrid);
+
+    const localBadge = document.getElementById('reveLocalFileStatus');
+    if (localBadge) {
+      localBadge.textContent = state.reveConfig.localStations.length > 0
+        ? `Cargado: ${state.reveConfig.localFileName} (${state.reveConfig.localStations.length} puntos)`
+        : 'Opcional: sube un .xml (DATEX II), .json (OCPI) o .geojson del NAP';
+    }
+
+    const proxyBadge = document.getElementById('proxyStatusBadge');
+    if (proxyBadge) {
+      CM.live.detectLocalProxy().then(ok => {
+        proxyBadge.textContent = ok
+          ? 'Conexión directa + Proxy local activo (OSM, OCM, TomTom y feeds REVE/NAP)'
+          : 'Conexión directa activa · OpenStreetMap, Open Charge Map y TomTom funcionan sin servidor';
+        proxyBadge.className = 'text-[11px] font-medium px-3 py-1.5 rounded-xl border bg-teal-500/15 border-teal-400/30 text-teal-700 dark:text-teal-200';
+      });
+    }
+
     document.getElementById('apiModal')?.classList.remove('hidden');
     refreshIcons();
   }

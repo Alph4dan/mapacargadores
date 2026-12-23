@@ -137,7 +137,7 @@
     markersLayer = L.layerGroup().addTo(map);
 
     map.on('moveend', () => {
-      if (state.isLoading || (state.sourceMode !== 'osm' && state.sourceMode !== 'ocm')) return;
+      if (state.isLoading || !['hybrid', 'osm', 'ocm'].includes(state.sourceMode)) return;
       if (!state.lastFetchedCenter) return;
       const c = map.getCenter();
       const movedKm = CM.utils.haversineKm(c.lat, c.lng, state.lastFetchedCenter.lat, state.lastFetchedCenter.lng);

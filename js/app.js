@@ -87,11 +87,70 @@
   }
 
   function persistSourceMode(mode) {
-    try {
-      localStorage.setItem(CM.config.STORAGE_KEYS.SOURCE_MODE, mode);
-    } catch {
-      // Ignorar errores de almacenamiento
+    CM.saveSetting(CM.config.STORAGE_KEYS.SOURCE_MODE, mode);
+  }
+
+  async function saveHybridAndLiveConfig() {
+    const { STORAGE_KEYS } = CM.config;
+    const state = CM.state;
+
+    const reveUrl = (document.getElementById('reveStaticUrlInput')?.value || '').trim();
+    const reveHeader = (document.getElementById('reveAuthHeaderInput')?.value || '').trim();
+    const reveVal = (document.getElementById('reveAuthValueInput')?.value || '').trim();
+    const tomtomKey = (document.getElementById('tomtomApiKeyInput')?.value || '').trim();
+    const afirUrl = (document.getElementById('afirDynamicUrlInput')?.value || '').trim();
+    const ocmKey = (document.getElementById('ocmApiKeyInput')?.value || '').trim();
+    const includeOcm = Boolean(document.getElementById('includeOcmCheckbox')?.checked);
+
+    state.reveConfig.staticUrl = reveUrl;
+    state.reveConfig.authHeader = reveHeader;
+    state.reveConfig.authValue = reveVal;
+    state.liveConfig.tomtomApiKey = tomtomKey;
+    state.liveConfig.afirDynamicUrl = afirUrl;
+    if (ocmKey) state.ocmApiKey = ocmKey;
+    state.includeOcmInHybrid = includeOcm;
+    state.sourceMode = 'hybrid';
+    state.isDemo = false;
+
+    CM.saveSetting(STORAGE_KEYS.REVE_STATIC_URL, reveUrl);
+    CM.saveSetting(STORAGE_KEYS.REVE_AUTH_HEADER, reveHeader);
+    CM.saveSetting(STORAGE_KEYS.REVE_AUTH_VALUE, reveVal);
+    CM.saveSetting(STORAGE_KEYS.TOMTOM_KEY, tomtomKey);
+    CM.saveSetting(STORAGE_KEYS.AFIR_DYNAMIC_URL, afirUrl);
+    if (ocmKey) CM.saveSetting(STORAGE_KEYS.OCM_KEY, ocmKey);
+    CM.saveSetting(STORAGE_KEYS.INCLUDE_OCM_IN_HYBRID, includeOcm ? 'true' : 'false');
+    persistSourceMode('hybrid');
+
+    CM.ui.closeApiModal();
+    CM.ui.updateModeBadge();
+    const ok = await CM.api.fetchHybridStaticChargers(state.center.lat, state.center.lng, state.center.radiusKm || 8, true);
+    if (ok) {
+      CM.ui.showToast(`Modo híbrido activo (${state.stations.length} estaciones fusionadas)`, 'success');
     }
+  }
+
+  function handleReveFileUpload(inputEl) {
+    const file = inputEl?.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = async () => {
+      try {
+        const parsed = CM.reveParser.parseOfficialPayload(String(reader.result || ''), CM.state.center.label);
+        if (!parsed.length) throw new Error('No se encontraron puntos con coordenadas válidas en el archivo.');
+        CM.state.reveConfig.localStations = parsed;
+        CM.state.reveConfig.localFileName = file.name;
+        const badge = document.getElementById('reveLocalFileStatus');
+        if (badge) badge.textContent = `Cargado: ${file.name} (${parsed.length} puntos oficiales)`;
+        CM.ui.showToast(`Importados ${parsed.length} cargadores oficiales desde ${file.name}`, 'success');
+      } catch (err) {
+        CM.ui.showToast(`Error leyendo feed oficial: ${err.message}`, 'error');
+      }
+    };
+    reader.readAsText(file);
+  }
+
+  function checkLiveAvailability(stationId) {
+    CM.live.checkStationLiveAvailability(stationId);
   }
 
   async function activateOsmSource() {
@@ -101,7 +160,7 @@
     CM.ui.closeApiModal();
     CM.ui.updateModeBadge();
     await CM.api.fetchPublicOsmChargers(CM.state.center.lat, CM.state.center.lng, CM.state.center.radiusKm || 8, true);
-    CM.ui.showToast('Conectado a OpenStreetMap (fuente pública en directo)', 'success');
+    CM.ui.showToast('Modo OpenStreetMap (Overpass) activado', 'success');
   }
 
   async function activateOcmSource() {
@@ -109,22 +168,22 @@
     CM.state.ocmApiKey = key;
     CM.state.sourceMode = 'ocm';
     CM.state.isDemo = false;
-    try {
-      localStorage.setItem(CM.config.STORAGE_KEYS.OCM_KEY, key);
-    } catch {
-      // Ignorar errores de almacenamiento
-    }
+    CM.saveSetting(CM.config.STORAGE_KEYS.OCM_KEY, key);
     persistSourceMode('ocm');
 
     const btn = document.getElementById('connectOcmBtn');
-    btn.disabled = true;
-    btn.textContent = 'Conectando...';
+    if (btn) {
+      btn.disabled = true;
+      btn.textContent = 'Conectando...';
+    }
     const ok = await CM.api.fetchOpenChargeMapChargers(CM.state.center.lat, CM.state.center.lng, 10, true);
-    btn.disabled = false;
-    btn.textContent = 'Usar Open Charge Map';
+    if (btn) {
+      btn.disabled = false;
+      btn.textContent = 'Solo OCM';
+    }
     if (ok) {
       CM.ui.closeApiModal();
-      CM.ui.showToast(`Open Charge Map activo: ${CM.state.stations.length} estaciones cargadas.`, 'success');
+      CM.ui.showToast(`Open Charge Map activo: ${CM.state.stations.length} estaciones.`, 'success');
     }
   }
 
@@ -220,6 +279,9 @@
     resetFilters,
     activateOsmSource,
     activateOcmSource,
+    saveHybridAndLiveConfig,
+    handleReveFileUpload,
+    checkLiveAvailability,
     connectRealApi,
     switchToDemoMode,
     geocodeCurrentSearch

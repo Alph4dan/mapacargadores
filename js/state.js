@@ -1,5 +1,5 @@
 /**
- * CargaMapa · Estado centralizado de la aplicación y persistencia local
+ * CargaMapa · Estado centralizado (Arquitectura Híbrida: REVE/NAP + OSM + Live AFIR/TomTom)
  */
 (function (CM) {
   'use strict';
@@ -15,12 +15,43 @@
     }
   }
 
+  function loadStringStorage(key, fallback = '') {
+    try {
+      const val = localStorage.getItem(key);
+      return val !== null ? val : fallback;
+    } catch {
+      return fallback;
+    }
+  }
+
   const state = {
-    sourceMode: localStorage.getItem(STORAGE_KEYS.SOURCE_MODE) || 'ocm', // 'ocm' | 'osm' | 'custom' | 'demo'
+    // 'hybrid' (REVE/NAP + OSM + OCM opcional) | 'osm' | 'ocm' | 'custom' | 'demo'
+    sourceMode: loadStringStorage(STORAGE_KEYS.SOURCE_MODE, 'hybrid'),
     isDemo: false,
     isLoading: false,
-    basemap: localStorage.getItem(STORAGE_KEYS.BASEMAP) || 'esri', // 'esri' | 'ign' | 'osm' | 'satellite'
-    ocmApiKey: localStorage.getItem(STORAGE_KEYS.OCM_KEY) || CM.config.DEFAULT_OCM_API_KEY,
+    basemap: loadStringStorage(STORAGE_KEYS.BASEMAP, 'esri'),
+    ocmApiKey: loadStringStorage(STORAGE_KEYS.OCM_KEY) || CM.config.DEFAULT_OCM_API_KEY,
+    includeOcmInHybrid: loadStringStorage(STORAGE_KEYS.INCLUDE_OCM_IN_HYBRID, 'true') !== 'false',
+
+    // Feeds oficiales estáticos (REVE / NAP / datos.gob.es)
+    reveConfig: {
+      staticUrl: loadStringStorage(STORAGE_KEYS.REVE_STATIC_URL, ''),
+      authHeader: loadStringStorage(STORAGE_KEYS.REVE_AUTH_HEADER, ''),
+      authValue: loadStringStorage(STORAGE_KEYS.REVE_AUTH_VALUE, ''),
+      localStations: [], // Cargadas desde fichero local .xml/.json/.geojson del NAP/REVE
+      localFileName: ''
+    },
+
+    // Capa dinámica en vivo bajo demanda (AFIR DATEX II / OCPI o TomTom Free Tier)
+    liveConfig: {
+      afirDynamicUrl: loadStringStorage(STORAGE_KEYS.AFIR_DYNAMIC_URL, ''),
+      tomtomApiKey: loadStringStorage(STORAGE_KEYS.TOMTOM_KEY) || CM.config.DEFAULT_TOMTOM_API_KEY
+    },
+
+    // Estado de disponibilidad en vivo por estación (id -> { updatedAt, provider, connectors })
+    liveCheckingId: null,
+    proxyAvailable: null, // Detectado automáticamente si se sirve con server/proxy.mjs
+
     apiConfig: { url: '', headerName: '', headerValue: '' },
     stations: [],
     filtered: [],
@@ -34,7 +65,7 @@
       status: 'all', // 'all' | 'available'
       connector: 'all', // 'all' | 'CCS2' | 'Tipo 2' | 'CHAdeMO'
       minPower: 0,
-      maxPrice: 1.00, // 1.00 = sin límite superior
+      maxPrice: 1.00,
       sort: 'distance', // 'distance' | 'price' | 'power'
       favoritesOnly: false
     },
@@ -49,6 +80,15 @@
     }
   }
 
+  function saveSetting(storageKey, value) {
+    try {
+      localStorage.setItem(storageKey, String(value ?? ''));
+    } catch {
+      // Ignorar errores de almacenamiento privado
+    }
+  }
+
   CM.state = state;
   CM.saveFavorites = saveFavorites;
+  CM.saveSetting = saveSetting;
 })(window.CargaMapa = window.CargaMapa || {});

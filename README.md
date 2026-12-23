@@ -1,38 +1,52 @@
 # CargaMapa · Puntos de Recarga EV
 
-Aplicación web modular para consultar puntos públicos de recarga de vehículo eléctrico en tiempo real usando fuentes abiertas (**OpenStreetMap / Overpass API**, **Open Charge Map** y cartografía pública **Esri / IGN España / OSM**).
+Aplicación web modular con estética **Glassmorphism azul profundo** y arquitectura **híbrida sin costes** para datos de puntos de recarga:
+
+1. **Capa estática (0 € · Fusión automática y deduplicación)**:
+   - **Feeds oficiales REVE / NAP (España · AFIR)**: Compatible con **DATEX II v3** (XML y JSON), **OCPI 2.2** y **GeoJSON**, tanto por URL como importando un fichero descargado del Punto de Acceso Nacional (`nap.transportes.gob.es`) o `datos.gob.es`.
+   - **OpenStreetMap (Overpass API)**: Activo siempre sin registro ni claves con varios servidores espejo y caché por zona.
+   - **Open Charge Map (opcional en la fusión)**: Complementa tarifas comunitarias y conectores.
+2. **Capa dinámica en vivo bajo demanda (0 € · Sin malgastar cuota)**:
+   - **Endpoints dinámicos AFIR** (`EnergyInfrastructureStatusPublication` DATEX II / OCPI Status).
+   - **TomTom EV Charging Stations Availability API** (capa gratuita de 2.500 peticiones/día): se consulta **solo al pulsar «Ver en vivo»** en la ficha de una estación, con caché de 90 segundos.
+3. **Cartografía pública sin API Key**:
+   - **Esri** (Callejero / Dark Gray Canvas en tono azul profundo), **IGN España**, **OpenStreetMap** y **Satélite**.
 
 ## Estructura del proyecto
 
 ```text
 Mapa Cargadores/
-├── index.html                  # Documento HTML semántico y ligero
-├── README.md                   # Documentación del proyecto
+├── index.html                        # Interfaz flotante Glassmorphism
+├── README.md                         # Documentación y arquitectura
 ├── css/
-│   └── styles.css              # Estilos personalizados, marcadores Leaflet y modo oscuro
+│   └── styles.css                    # Sistema visual frosted-glass y estilos Leaflet
+├── server/
+│   └── proxy.mjs                     # Servidor estático + proxy CORS sin dependencias (Node.js)
 └── js/
-    ├── tailwind-config.js      # Configuración de paleta y tipografía de Tailwind
-    ├── config.js               # Ciudades, colores por operador y servidores Overpass
-    ├── state.js                # Estado centralizado y persistencia en localStorage
-    ├── utils.js                # Funciones auxiliares (Haversine, BBox, formato, debounce)
-    ├── app.js                  # Punto de entrada, eventos del DOM y arranque
+    ├── tailwind-config.js            # Paleta azul profundo y sombras glass
+    ├── config.js                     # Ciudades, operadores, espejos Overpass y claves de almacenamiento
+    ├── state.js                      # Estado centralizado (capa estática + en vivo)
+    ├── utils.js                      # Haversine, BBox, cálculo de estado y debounce
+    ├── app.js                        # Arranque, eventos y gestión del modal híbrido
     ├── data/
-    │   └── demo-stations.js    # Dataset de respaldo sin conexión
+    │   └── demo-stations.js          # Respaldo local sin conexión
     ├── map/
-    │   └── map-controller.js   # Gestión de Leaflet, capas base públicas, marcadores y GPS
+    │   └── map-controller.js         # Leaflet, mapas públicos, marcadores de cristal y GPS
     ├── services/
-    │   └── stations-api.js     # Clientes de APIs públicas (Overpass, Open Charge Map, Nominatim)
+    │   ├── reve-nap-parser.js        # Parser DATEX II v3 (XML/JSON), OCPI, GeoJSON y deduplicador
+    │   ├── live-availability.js      # Consultas bajo demanda en vivo (AFIR dinámico + TomTom)
+    │   └── stations-api.js           # Orquestador híbrido (REVE/NAP + OSM + OCM + Nominatim)
     └── ui/
-        └── ui-controller.js    # Renderizado de tarjetas, filtros, ficha de estación y toasts
+        └── ui-controller.js          # Tarjetas, filtros, ficha con botón «Ver en vivo» y toasts
 ```
 
-## Cómo abrirlo
+## Cómo ejecutarlo
 
-La arquitectura usa carga paralela con `defer` bajo el espacio de nombres `window.CargaMapa`, por lo que funciona **sin paso de compilación** tanto:
+### Opción 1 · Recomendada (con proxy CORS para REVE / NAP y TomTom en vivo)
+```bash
+node server/proxy.mjs
+```
+Abre `http://localhost:8080`. El frontend detecta automáticamente `/api/health` y enruta las llamadas a feeds REVE/NAP, AFIR y TomTom a través de `/api/proxy` sin errores CORS y con caché en memoria.
 
-1. **Directamente con doble clic** sobre `index.html` (`file://`).
-2. **Con un servidor local** (recomendado para desarrollo o geolocalización GPS):
-   ```bash
-   python3 -m http.server 8080
-   ```
-   Y abriendo `http://localhost:8080` en el navegador.
+### Opción 2 · Directa sin servidor
+Haz doble clic en `index.html`: funciona de inmediato con **OpenStreetMap**, **Open Charge Map**, mapas públicos sin clave e importación de ficheros locales `.xml` / `.json` / `.geojson` del NAP/REVE.

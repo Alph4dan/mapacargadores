@@ -10,6 +10,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link rel="preconnect" href="https://server.arcgisonline.com" crossorigin />
   <link rel="preconnect" href="https://api.openchargemap.io" crossorigin />
+  <link rel="preconnect" href="https://api.tomtom.com" crossorigin />
   <link rel="preconnect" href="https://overpass.private.coffee" crossorigin />
 
   <!-- Tipografía: Inter -->
@@ -32,6 +33,8 @@
   <script defer src="./js/data/demo-stations.js"></script>
   <script defer src="./js/ui/ui-controller.js"></script>
   <script defer src="./js/map/map-controller.js"></script>
+  <script defer src="./js/services/reve-nap-parser.js"></script>
+  <script defer src="./js/services/live-availability.js"></script>
   <script defer src="./js/services/stations-api.js"></script>
   <script defer src="./js/app.js"></script>
 </head>
@@ -59,10 +62,10 @@
           </div>
           <div class="flex flex-col leading-tight min-w-0">
             <span class="font-bold tracking-tight text-sm sm:text-base text-slate-900 dark:text-slate-50 truncate">CargaMapa</span>
-            <button id="dataModeBadge" onclick="openApiModal()" title="Cambiar fuente de datos pública"
+            <button id="dataModeBadge" onclick="openApiModal()" title="Configurar fuentes estáticas y en vivo"
               class="inline-flex items-center gap-1.5 text-[10px] font-medium px-2 py-0.5 rounded-full bg-sky-500/12 text-sky-700 dark:text-sky-200 border border-sky-400/25 hover:bg-sky-500/20 transition w-fit mt-0.5">
               <span class="w-1.5 h-1.5 rounded-full bg-sky-400 animate-pulse"></span>
-              <span id="dataModeBadgeText">Open Charge Map</span>
+              <span id="dataModeBadgeText">Híbrido · REVE/NAP + OSM</span>
             </button>
           </div>
         </div>
@@ -286,57 +289,105 @@
         </button>
       </div>
 
-      <div class="p-5 overflow-y-auto custom-scroll space-y-3.5 text-sm">
-        <!-- Opción 1: Open Charge Map -->
+      <div class="p-5 overflow-y-auto custom-scroll space-y-4 text-sm">
+        <!-- Estado del proxy CORS local -->
+        <div id="proxyStatusBadge" class="text-[11px] font-medium px-3 py-1.5 rounded-xl border bg-sky-500/10 border-sky-400/20 text-slate-600 dark:text-slate-300">
+          Comprobando proxy local CORS...
+        </div>
+
+        <!-- BLOQUE 1: CAPA ESTÁTICA HÍBRIDA (REVE/NAP + OSM + OCM) -->
         <div class="p-4 rounded-2xl border border-sky-400/35 bg-sky-500/10 space-y-3">
           <div class="flex items-center justify-between gap-2 flex-wrap">
             <div class="flex items-center gap-2">
-              <span class="px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-sky-500/25 text-sky-700 dark:text-sky-200 border border-sky-400/30">Principal</span>
-              <h3 class="font-semibold text-slate-900 dark:text-white">Open Charge Map · API v3</h3>
+              <span class="px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-sky-500/25 text-sky-700 dark:text-sky-200 border border-sky-400/30">Capa estática · Sin costes</span>
+              <h3 class="font-semibold text-slate-900 dark:text-white">REVE / NAP + OpenStreetMap</h3>
             </div>
           </div>
           <p class="text-xs text-slate-600 dark:text-slate-300/90 leading-relaxed">
-            Registro global especializado con tarifas publicadas, conectores y potencias reales.
+            Fusiona automáticamente los feeds oficiales (<strong>DATEX II XML/JSON</strong>, <strong>OCPI</strong> o <strong>GeoJSON</strong> del NAP/REVE) con <strong>OpenStreetMap</strong>, deduplicando por proximidad.
           </p>
-          <div class="flex flex-col sm:flex-row gap-2">
-            <input id="ocmApiKeyInput" type="text" placeholder="API Key de Open Charge Map"
-              class="glass-input flex-1 px-3.5 py-2 rounded-full text-xs font-mono text-slate-900 dark:text-slate-100 outline-none" />
-            <button id="connectOcmBtn" onclick="activateOcmSource()" class="glass-btn-primary px-4 py-2 rounded-full text-white text-xs font-semibold shrink-0">
-              Usar Open Charge Map
+
+          <div class="space-y-2">
+            <input id="reveStaticUrlInput" type="url" placeholder="URL feed oficial REVE / NAP (DATEX II, OCPI o GeoJSON)"
+              class="glass-input w-full px-3.5 py-2 rounded-full text-xs text-slate-900 dark:text-slate-100 outline-none" />
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <input id="reveAuthHeaderInput" type="text" placeholder="Cabecera NAP opcional (ej. X-API-Key)"
+                class="glass-input w-full px-3.5 py-1.5 rounded-full text-xs text-slate-900 dark:text-slate-100 outline-none" />
+              <input id="reveAuthValueInput" type="password" placeholder="Credencial / Token NAP"
+                class="glass-input w-full px-3.5 py-1.5 rounded-full text-xs text-slate-900 dark:text-slate-100 outline-none" />
+            </div>
+
+            <!-- Importar fichero local REVE/NAP -->
+            <div class="flex items-center justify-between gap-2 pt-1 flex-wrap">
+              <span id="reveLocalFileStatus" class="text-[11px] text-slate-500 dark:text-slate-400 truncate max-w-[330px]">
+                Opcional: sube un .xml (DATEX II), .json (OCPI) o .geojson del NAP
+              </span>
+              <label class="glass-btn cursor-pointer px-3 py-1 rounded-full text-[11px] font-semibold text-slate-800 dark:text-sky-100 shrink-0">
+                Importar fichero NAP/REVE
+                <input type="file" accept=".xml,.json,.geojson" onchange="handleReveFileUpload(this)" class="hidden" />
+              </label>
+            </div>
+
+            <label class="flex items-center gap-2 pt-1 text-xs text-slate-700 dark:text-slate-300 cursor-pointer select-none">
+              <input id="includeOcmCheckbox" type="checkbox" checked class="accent-sky-400 rounded" />
+              <span>Enriquecer fusión también con Open Charge Map (tarifas comunitarias)</span>
+            </label>
+          </div>
+        </div>
+
+        <!-- BLOQUE 2: CAPA DINÁMICA EN VIVO BAJO DEMANDA (TOMTOM / AFIR) -->
+        <div class="p-4 rounded-2xl glass-card space-y-3">
+          <div class="flex items-center gap-2">
+            <span class="px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-teal-500/20 text-teal-700 dark:text-teal-200 border border-teal-400/30">En vivo bajo demanda</span>
+            <h3 class="font-semibold text-slate-900 dark:text-white">TomTom EV Availability / AFIR Dinámico</h3>
+          </div>
+          <p class="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
+            Solo se consulta al pulsar <strong>«Ver en vivo»</strong> en una estación (cuida al máximo las 2.500 peticiones/día gratuitas de TomTom).
+          </p>
+          <div class="space-y-2">
+            <input id="tomtomApiKeyInput" type="text" placeholder="API Key gratuita de TomTom (developer.tomtom.com)"
+              class="glass-input w-full px-3.5 py-2 rounded-full text-xs font-mono text-slate-900 dark:text-slate-100 outline-none" />
+            <input id="afirDynamicUrlInput" type="url" placeholder="URL feed dinámico AFIR (DATEX II StatusPublication o OCPI)"
+              class="glass-input w-full px-3.5 py-2 rounded-full text-xs text-slate-900 dark:text-slate-100 outline-none" />
+          </div>
+          <div class="flex justify-end pt-1">
+            <button onclick="saveHybridAndLiveConfig()" class="glass-btn-primary px-5 py-2 rounded-full text-white text-xs font-semibold">
+              Guardar y activar modo híbrido
             </button>
           </div>
         </div>
 
-        <!-- Opción 2: OpenStreetMap Overpass -->
-        <div class="p-4 rounded-2xl glass-card flex items-center justify-between gap-3">
-          <div>
-            <h3 class="font-semibold text-sm text-slate-900 dark:text-white">OpenStreetMap · Overpass</h3>
-            <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Fuente abierta sin clave y respaldo automático.</p>
-          </div>
-          <button onclick="activateOsmSource()" class="glass-btn px-3.5 py-1.5 rounded-full text-slate-800 dark:text-slate-100 text-xs font-semibold shrink-0">
-            Activar
-          </button>
-        </div>
-
-        <!-- Opción 3: Endpoint JSON Personalizado -->
+        <!-- BLOQUE 3: FUENTES INDIVIDUALES Y AVANZADAS -->
         <details class="rounded-2xl glass-card p-4">
           <summary class="cursor-pointer font-semibold text-xs text-slate-700 dark:text-slate-300 flex items-center justify-between">
-            <span>Endpoint JSON personalizado</span>
+            <span>Fuentes individuales (Solo OSM, Solo OCM o JSON propio)</span>
             <i data-lucide="chevron-down" class="w-4 h-4 text-slate-400"></i>
           </summary>
-          <div class="mt-3 space-y-2.5 pt-3 border-t border-slate-200/40 dark:border-sky-200/10">
-            <input id="apiUrlInput" type="url" placeholder="https://tu-servidor.ejemplo.com/api/cargadores"
-              class="glass-input w-full px-3.5 py-2 rounded-full text-xs text-slate-900 dark:text-slate-100 outline-none" />
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-              <input id="apiHeaderName" type="text" placeholder="Cabecera opcional (X-API-Key)"
-                class="glass-input w-full px-3.5 py-2 rounded-full text-xs text-slate-900 dark:text-slate-100 outline-none" />
-              <input id="apiHeaderValue" type="password" placeholder="Token"
-                class="glass-input w-full px-3.5 py-2 rounded-full text-xs text-slate-900 dark:text-slate-100 outline-none" />
-            </div>
-            <div class="flex justify-end">
-              <button id="connectApiBtn" onclick="connectRealApi()" class="glass-btn-primary px-4 py-1.5 rounded-full text-xs font-semibold text-white">
-                Conectar JSON
+          <div class="mt-3 space-y-3 pt-3 border-t border-slate-200/40 dark:border-sky-200/10">
+            <div class="flex flex-col sm:flex-row gap-2">
+              <input id="ocmApiKeyInput" type="text" placeholder="API Key de Open Charge Map"
+                class="glass-input flex-1 px-3.5 py-1.5 rounded-full text-xs font-mono text-slate-900 dark:text-slate-100 outline-none" />
+              <button id="connectOcmBtn" onclick="activateOcmSource()" class="glass-btn px-3.5 py-1.5 rounded-full text-slate-800 dark:text-slate-100 text-xs font-semibold shrink-0">
+                Solo OCM
               </button>
+              <button onclick="activateOsmSource()" class="glass-btn px-3.5 py-1.5 rounded-full text-slate-800 dark:text-slate-100 text-xs font-semibold shrink-0">
+                Solo OSM
+              </button>
+            </div>
+            <div class="space-y-2 pt-2 border-t border-slate-200/30 dark:border-sky-200/10">
+              <input id="apiUrlInput" type="url" placeholder="Endpoint JSON / DATEX II personalizado"
+                class="glass-input w-full px-3.5 py-1.5 rounded-full text-xs text-slate-900 dark:text-slate-100 outline-none" />
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <input id="apiHeaderName" type="text" placeholder="Cabecera opcional"
+                  class="glass-input w-full px-3.5 py-1.5 rounded-full text-xs text-slate-900 dark:text-slate-100 outline-none" />
+                <input id="apiHeaderValue" type="password" placeholder="Token"
+                  class="glass-input w-full px-3.5 py-1.5 rounded-full text-xs text-slate-900 dark:text-slate-100 outline-none" />
+              </div>
+              <div class="flex justify-end">
+                <button id="connectApiBtn" onclick="connectRealApi()" class="glass-btn px-4 py-1.5 rounded-full text-xs font-semibold text-slate-800 dark:text-slate-100">
+                  Cargar endpoint
+                </button>
+              </div>
             </div>
           </div>
         </details>

@@ -16,11 +16,11 @@
   }
 
   const state = {
-    sourceMode: 'osm', // 'osm' | 'ocm' | 'custom' | 'demo'
+    sourceMode: localStorage.getItem(STORAGE_KEYS.SOURCE_MODE) || 'ocm', // 'ocm' | 'osm' | 'custom' | 'demo'
     isDemo: false,
     isLoading: false,
     basemap: localStorage.getItem(STORAGE_KEYS.BASEMAP) || 'esri', // 'esri' | 'ign' | 'osm' | 'satellite'
-    ocmApiKey: localStorage.getItem(STORAGE_KEYS.OCM_KEY) || '',
+    ocmApiKey: localStorage.getItem(STORAGE_KEYS.OCM_KEY) || CM.config.DEFAULT_OCM_API_KEY,
     apiConfig: { url: '', headerName: '', headerValue: '' },
     stations: [],
     filtered: [],

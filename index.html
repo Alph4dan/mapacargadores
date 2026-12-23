@@ -5,202 +5,43 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>CargaMapa · Puntos de recarga EV</title>
 
-  <!-- Google Fonts: Inter -->
+  <!-- Preconexiones para acelerar teselas y API pública -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="preconnect" href="https://server.arcgisonline.com" crossorigin />
+  <link rel="preconnect" href="https://api.openchargemap.io" crossorigin />
+  <link rel="preconnect" href="https://overpass.private.coffee" crossorigin />
+
+  <!-- Tipografía: Inter -->
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
 
-  <!-- Tailwind CSS CDN -->
+  <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
-  <script>
-    tailwind.config = {
-      darkMode: 'class',
-      theme: {
-        extend: {
-          fontFamily: {
-            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
-          },
-          colors: {
-            brand: {
-              50: '#ecfdf5',
-              100: '#d1fae5',
-              500: '#10b981',
-              600: '#059669',
-              700: '#047857',
-            }
-          }
-        }
-      }
-    };
-  </script>
+  <script src="./js/tailwind-config.js"></script>
 
-  <!-- Leaflet CSS -->
+  <!-- Leaflet CSS + Estilos propios -->
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="" />
+  <link rel="stylesheet" href="./css/styles.css" />
 
-  <!-- Lucide Icons -->
-  <script src="https://unpkg.com/lucide@latest"></script>
-
-  <style>
-    /* Base typography & scrollbars */
-    body {
-      font-family: 'Inter', system-ui, -apple-system, sans-serif;
-      overflow: hidden;
-    }
-
-    /* Custom subtle scrollbar */
-    .custom-scroll::-webkit-scrollbar {
-      width: 6px;
-      height: 6px;
-    }
-    .custom-scroll::-webkit-scrollbar-track {
-      background: transparent;
-    }
-    .custom-scroll::-webkit-scrollbar-thumb {
-      background-color: rgba(148, 163, 184, 0.45);
-      border-radius: 9999px;
-    }
-    .custom-scroll::-webkit-scrollbar-thumb:hover {
-      background-color: rgba(100, 116, 139, 0.65);
-    }
-
-    /* Hide scrollbar for horizontal pill strips */
-    .no-scrollbar::-webkit-scrollbar {
-      display: none;
-    }
-    .no-scrollbar {
-      -ms-overflow-style: none;
-      scrollbar-width: none;
-    }
-
-    /* Leaflet container layering */
-    .leaflet-container {
-      font-family: 'Inter', system-ui, sans-serif;
-      z-index: 1;
-    }
-    .leaflet-control-zoom {
-      border: none !important;
-      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.12) !important;
-      border-radius: 12px !important;
-      overflow: hidden;
-    }
-    .leaflet-control-zoom a {
-      background-color: rgba(255, 255, 255, 0.94) !important;
-      color: #0f172a !important;
-      border-color: rgba(226, 232, 240, 0.9) !important;
-      width: 36px !important;
-      height: 36px !important;
-      line-height: 36px !important;
-    }
-    .dark .leaflet-control-zoom a {
-      background-color: rgba(15, 23, 42, 0.92) !important;
-      color: #f8fafc !important;
-      border-color: rgba(51, 65, 85, 0.8) !important;
-    }
-    .leaflet-control-attribution {
-      font-size: 10px !important;
-      background: rgba(255, 255, 255, 0.7) !important;
-      backdrop-filter: blur(4px);
-      border-top-left-radius: 8px;
-    }
-    .dark .leaflet-control-attribution {
-      background: rgba(15, 23, 42, 0.75) !important;
-      color: #94a3b8 !important;
-    }
-    .dark .leaflet-control-attribution a {
-      color: #34d399 !important;
-    }
-
-    /* Custom price marker pill */
-    .ev-marker-wrapper {
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1);
-    }
-    .ev-marker-wrapper:hover {
-      transform: translateY(-3px) scale(1.08);
-      z-index: 9999 !important;
-    }
-    .ev-marker-pill {
-      display: inline-flex;
-      align-items: center;
-      gap: 4px;
-      padding: 4px 8px;
-      border-radius: 9999px;
-      font-size: 11px;
-      font-weight: 700;
-      letter-spacing: -0.02em;
-      white-space: nowrap;
-      box-shadow: 0 6px 16px rgba(15, 23, 42, 0.22);
-      border: 2px solid #ffffff;
-      cursor: pointer;
-    }
-    .ev-marker-pill.active-marker {
-      transform: scale(1.16);
-      box-shadow: 0 0 0 4px rgba(16, 185, 129, 0.35), 0 8px 20px rgba(15, 23, 42, 0.35);
-    }
-
-    /* Status dot pulse */
-    @keyframes pulse-ring {
-      0% { transform: scale(0.8); opacity: 0.9; }
-      70% { transform: scale(2.3); opacity: 0; }
-      100% { transform: scale(2.3); opacity: 0; }
-    }
-    .user-location-dot {
-      position: relative;
-      width: 16px;
-      height: 16px;
-      border-radius: 9999px;
-      background: #2563eb;
-      border: 3px solid #ffffff;
-      box-shadow: 0 2px 10px rgba(37, 99, 235, 0.5);
-    }
-    .user-location-dot::after {
-      content: '';
-      position: absolute;
-      inset: -4px;
-      border-radius: 9999px;
-      background: rgba(37, 99, 235, 0.45);
-      animation: pulse-ring 2s cubic-bezier(0.215, 0.61, 0.355, 1) infinite;
-    }
-
-    /* Custom range slider */
-    input[type='range'] {
-      -webkit-appearance: none;
-      appearance: none;
-      height: 5px;
-      border-radius: 9999px;
-      background: #cbd5e1;
-      outline: none;
-    }
-    .dark input[type='range'] {
-      background: #334155;
-    }
-    input[type='range']::-webkit-slider-thumb {
-      -webkit-appearance: none;
-      appearance: none;
-      width: 16px;
-      height: 16px;
-      border-radius: 9999px;
-      background: #10b981;
-      border: 2px solid #ffffff;
-      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25);
-      cursor: pointer;
-    }
-
-    /* Dark filter for light-only raster map layers (OSM / IGN) when in dark theme */
-    .dark-raster-tiles .leaflet-tile-pane {
-      filter: brightness(0.84) invert(1) contrast(1.06) hue-rotate(195deg) saturate(0.6);
-    }
-  </style>
+  <!-- Dependencias y Módulos JS (descarga en paralelo y ejecución ordenada con defer) -->
+  <script defer src="https://unpkg.com/lucide@latest"></script>
+  <script defer src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+  <script defer src="./js/config.js"></script>
+  <script defer src="./js/state.js"></script>
+  <script defer src="./js/utils.js"></script>
+  <script defer src="./js/data/demo-stations.js"></script>
+  <script defer src="./js/ui/ui-controller.js"></script>
+  <script defer src="./js/map/map-controller.js"></script>
+  <script defer src="./js/services/stations-api.js"></script>
+  <script defer src="./js/app.js"></script>
 </head>
 <body class="bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 h-screen w-screen flex flex-col selection:bg-emerald-500/20 selection:text-emerald-700 dark:selection:text-emerald-300">
 
-  <!-- ======================= TOP HEADER ======================= -->
+  <!-- ======================= CABECERA SUPERIOR ======================= -->
   <header class="z-30 shrink-0 bg-white/90 dark:bg-slate-900/90 backdrop-blur-md border-b border-slate-200/80 dark:border-slate-800">
     <div class="px-3 sm:px-4 h-14 sm:h-16 flex items-center justify-between gap-2 sm:gap-4">
 
-      <!-- Logo & Brand + Transparency Pill -->
+      <!-- Logo y Estado de Fuente de Datos -->
       <div class="flex items-center gap-2.5 min-w-0">
         <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-emerald-500 to-teal-600 flex items-center justify-center text-white shadow-sm shrink-0">
           <i data-lucide="zap" class="w-5 h-5 fill-current"></i>
@@ -209,12 +50,12 @@
           <span class="font-extrabold tracking-tight text-base sm:text-lg text-slate-900 dark:text-white truncate">CargaMapa</span>
           <button id="dataModeBadge" onclick="openApiModal()" title="Cambiar o configurar fuente de datos pública" class="inline-flex items-center gap-1.5 text-[11px] font-medium px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300 border border-emerald-200/80 dark:border-emerald-500/30 hover:opacity-90 transition w-fit mt-0.5">
             <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-            <span id="dataModeBadgeText">Datos públicos · OpenStreetMap</span>
+            <span id="dataModeBadgeText">Datos públicos · Open Charge Map</span>
           </button>
         </div>
       </div>
 
-      <!-- Search input (Desktop) -->
+      <!-- Buscador (Escritorio) -->
       <div class="hidden md:flex flex-1 max-w-md relative">
         <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"></i>
         <input id="searchInputDesktop" type="text" placeholder="Filtrar o pulsa Enter para ir a otra ciudad/calle..."
@@ -224,23 +65,20 @@
         </button>
       </div>
 
-      <!-- Right Action Buttons -->
+      <!-- Acciones Derecha -->
       <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
-        <!-- Refresh Status Button -->
         <button id="refreshBtn" onclick="refreshStations()" title="Recargar cargadores públicos de esta zona"
           class="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200/80 dark:hover:bg-slate-700 text-xs sm:text-sm font-medium text-slate-700 dark:text-slate-200 transition">
           <i id="refreshIcon" data-lucide="refresh-cw" class="w-4 h-4"></i>
           <span class="hidden sm:inline">Actualizar</span>
         </button>
 
-        <!-- Data Source Modal Button -->
         <button onclick="openApiModal()" title="Cambiar fuente de datos pública"
           class="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-2 rounded-xl bg-slate-900 dark:bg-emerald-600 hover:bg-slate-800 dark:hover:bg-emerald-500 text-white text-xs sm:text-sm font-medium shadow-sm transition">
           <i data-lucide="globe" class="w-4 h-4"></i>
           <span class="hidden lg:inline">Fuente de datos</span>
         </button>
 
-        <!-- Dark Mode Toggle -->
         <button id="themeToggle" onclick="toggleTheme()" title="Cambiar tema claro/oscuro"
           class="p-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200/80 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 transition">
           <i data-lucide="moon" class="w-4 h-4 dark:hidden"></i>
@@ -249,19 +87,17 @@
       </div>
     </div>
 
-    <!-- Mobile Search + City Selector Strip -->
+    <!-- Buscador Móvil + Selector Rápido de Ciudades -->
     <div class="px-3 pb-2.5 flex flex-col gap-2 border-t border-slate-100 dark:border-slate-800/80 pt-2">
-      <!-- Mobile Search -->
       <div class="md:hidden relative">
         <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
-        <input id="searchInputMobile" type="text" placeholder="Buscar zona, calle u operador..."
+        <input id="searchInputMobile" type="text" placeholder="Filtrar o Enter para ir a ciudad/calle..."
           class="w-full pl-9 pr-8 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800/80 text-sm outline-none focus:ring-2 focus:ring-emerald-500/40" />
         <button id="clearSearchMobile" class="hidden absolute right-2 top-1/2 -translate-y-1/2 p-1 text-slate-400">
           <i data-lucide="x" class="w-3.5 h-3.5"></i>
         </button>
       </div>
 
-      <!-- Quick City Selector & Mobile Filter Toggle -->
       <div class="flex items-center justify-between gap-2">
         <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5">
           <button onclick="useGeolocation()" id="geoBtn"
@@ -270,9 +106,7 @@
             Mi ubicación
           </button>
           <div class="h-4 w-px bg-slate-200 dark:bg-slate-700 shrink-0 mx-0.5"></div>
-          <div id="cityPills" class="flex items-center gap-1.5">
-            <!-- Populated by JS -->
-          </div>
+          <div id="cityPills" class="flex items-center gap-1.5"></div>
         </div>
 
         <button onclick="toggleFilters()" id="toggleFiltersBtn"
@@ -284,11 +118,10 @@
       </div>
     </div>
 
-    <!-- Collapsible Filter Bar -->
+    <!-- Barra Desplegable de Filtros -->
     <div id="filterBar" class="hidden px-3 sm:px-4 py-3 bg-slate-50/95 dark:bg-slate-900/95 border-t border-slate-200/80 dark:border-slate-800">
       <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 sm:gap-4 items-center">
 
-        <!-- Availability Status Filter -->
         <div>
           <label class="block text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">Estado / Acceso</label>
           <div class="inline-flex p-0.5 rounded-xl bg-slate-200/70 dark:bg-slate-800 w-full">
@@ -297,7 +130,6 @@
           </div>
         </div>
 
-        <!-- Connector Type Filter -->
         <div>
           <label class="block text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">Conector</label>
           <div class="flex items-center gap-1 flex-wrap">
@@ -308,7 +140,6 @@
           </div>
         </div>
 
-        <!-- Minimum Power Filter -->
         <div>
           <label class="block text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">Potencia mínima</label>
           <div class="flex items-center gap-1">
@@ -318,7 +149,6 @@
           </div>
         </div>
 
-        <!-- Max Price Slider -->
         <div>
           <div class="flex items-center justify-between mb-1.5">
             <label for="maxPriceSlider" class="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Precio máx.</label>
@@ -327,7 +157,6 @@
           <input id="maxPriceSlider" type="range" min="0.00" max="1.00" step="0.05" value="1.00" class="w-full" />
         </div>
 
-        <!-- Sort Dropdown -->
         <div>
           <label for="sortSelect" class="block text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">Ordenar por</label>
           <select id="sortSelect" onchange="setSort(this.value)"
@@ -342,14 +171,13 @@
     </div>
   </header>
 
-  <!-- ======================= MAIN WORKSPACE ======================= -->
+  <!-- ======================= ÁREA PRINCIPAL ======================= -->
   <main class="flex-1 flex flex-col lg:flex-row relative overflow-hidden">
 
-    <!-- SIDEBAR (Station List) -->
+    <!-- PANEL LATERAL (Listado de estaciones) -->
     <aside id="sidebarPanel"
       class="w-full lg:w-[400px] xl:w-[430px] shrink-0 bg-white dark:bg-slate-900 border-r border-slate-200/80 dark:border-slate-800 flex flex-col z-20 transition-all duration-300 h-full">
 
-      <!-- Quick Summary Strip -->
       <div class="px-4 py-3 border-b border-slate-100 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/60 shrink-0">
         <div class="grid grid-cols-3 gap-2">
           <div class="bg-white dark:bg-slate-800/80 rounded-xl p-2.5 border border-slate-200/60 dark:border-slate-700/60">
@@ -374,17 +202,14 @@
         </div>
       </div>
 
-      <!-- Station Cards Container -->
-      <div id="stationList" class="flex-1 overflow-y-auto custom-scroll p-3 space-y-2.5">
-        <!-- Populated dynamically by JS -->
-      </div>
+      <div id="stationList" class="flex-1 overflow-y-auto custom-scroll p-3 space-y-2.5"></div>
     </aside>
 
-    <!-- MAP CONTAINER -->
+    <!-- CONTENEDOR DEL MAPA -->
     <section id="mapSection" class="flex-1 relative h-full w-full">
       <div id="map" class="w-full h-full"></div>
 
-      <!-- Basemap Switcher (Top Left) -->
+      <!-- Selector de Mapa Base (Arriba Izquierda) -->
       <div class="flex items-center gap-1 p-1 rounded-full bg-white/95 dark:bg-slate-900/95 backdrop-blur-md shadow-lg border border-slate-200/80 dark:border-slate-700/80 absolute top-3 left-3 z-[400] text-[11px] font-semibold">
         <button data-basemap="esri" onclick="setBasemap('esri')" class="basemap-btn px-2.5 py-1 rounded-full transition">Callejero</button>
         <button data-basemap="ign" onclick="setBasemap('ign')" class="basemap-btn px-2.5 py-1 rounded-full transition">IGN España</button>
@@ -392,7 +217,7 @@
         <button data-basemap="satellite" onclick="setBasemap('satellite')" class="basemap-btn px-2.5 py-1 rounded-full transition">Satélite</button>
       </div>
 
-      <!-- Search This Area & Loading Pill (Top Center) -->
+      <!-- Indicador de Carga y Botón "Buscar en esta zona" (Arriba Centro) -->
       <div class="absolute top-14 sm:top-3 left-1/2 -translate-x-1/2 z-[410] flex flex-col items-center gap-2 pointer-events-none">
         <div id="mapLoadingBadge" class="hidden pointer-events-auto inline-flex items-center gap-2 px-4 py-2 rounded-full bg-slate-900/95 dark:bg-emerald-600/95 text-white text-xs font-semibold shadow-xl border border-white/10">
           <svg class="animate-spin h-3.5 w-3.5 text-white" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
@@ -409,7 +234,7 @@
         </button>
       </div>
 
-      <!-- Floating Legend (Top Right on Desktop) -->
+      <!-- Leyenda Flotante (Arriba Derecha) -->
       <div class="hidden xl:flex items-center gap-3 px-3.5 py-2 rounded-full bg-white/95 dark:bg-slate-900/95 backdrop-blur-md shadow-lg border border-slate-200/80 dark:border-slate-700/80 absolute top-3 right-3 z-[400] text-[11px] font-semibold">
         <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>Público / Libre</span>
         <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-amber-500"></span>Clientes / Parcial</span>
@@ -417,13 +242,11 @@
         <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-slate-400"></span>Sin servicio</span>
       </div>
 
-      <!-- STATION DETAIL SLIDE-OVER / CARD -->
-      <div id="detailPanel" class="hidden absolute z-[500] bottom-4 left-3 right-3 sm:left-auto sm:right-4 sm:bottom-4 sm:w-[390px] max-h-[80vh] flex flex-col bg-white dark:bg-slate-900 rounded-2xl shadow-2xl border border-slate-200/90 dark:border-slate-700 overflow-hidden transition-all">
-        <!-- Populated by JS -->
-      </div>
+      <!-- Tarjeta Flotante de Detalle de Estación -->
+      <div id="detailPanel" class="hidden absolute z-[500] bottom-4 left-3 right-3 sm:left-auto sm:right-4 sm:bottom-4 sm:w-[390px] max-h-[80vh] flex flex-col bg-white dark:bg-slate-900 rounded-2xl shadow-2xl border border-slate-200/90 dark:border-slate-700 overflow-hidden transition-all"></div>
     </section>
 
-    <!-- Mobile View Toggle FAB (List vs Map) -->
+    <!-- Botón Flotante Móvil (Alternar Lista / Mapa) -->
     <button id="mobileViewToggle" onclick="toggleMobileView()"
       class="lg:hidden fixed bottom-5 left-1/2 -translate-x-1/2 z-[600] inline-flex items-center gap-2 px-5 py-3 rounded-full bg-slate-900 dark:bg-emerald-600 text-white font-semibold text-sm shadow-xl border border-white/10 active:scale-95 transition">
       <i id="mobileViewIcon" data-lucide="map" class="w-4 h-4"></i>
@@ -435,7 +258,6 @@
   <!-- ======================= MODAL: FUENTES DE DATOS PÚBLICAS ======================= -->
   <div id="apiModal" class="hidden fixed inset-0 z-[1000] bg-slate-950/60 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4">
     <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-2xl w-full max-w-2xl max-h-[92vh] flex flex-col overflow-hidden">
-      <!-- Header -->
       <div class="px-5 py-4 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
         <div class="flex items-center gap-2.5">
           <div class="w-9 h-9 rounded-xl bg-emerald-100 dark:bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
@@ -451,42 +273,41 @@
         </button>
       </div>
 
-      <!-- Body -->
       <div class="p-5 overflow-y-auto custom-scroll space-y-4 text-sm">
-        <!-- Option 1: OpenStreetMap Overpass (Default, keyless) -->
-        <div class="p-4 rounded-2xl border-2 border-emerald-500/70 bg-emerald-50/50 dark:bg-emerald-500/10 space-y-2">
-          <div class="flex items-center justify-between gap-2">
+        <!-- Opción 1: Open Charge Map (Activa con API Key) -->
+        <div class="p-4 rounded-2xl border-2 border-emerald-500/70 bg-emerald-50/50 dark:bg-emerald-500/10 space-y-3">
+          <div class="flex items-center justify-between gap-2 flex-wrap">
             <div class="flex items-center gap-2">
-              <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-600 text-white">Recomendada · Sin API Key</span>
-              <h3 class="font-bold text-slate-900 dark:text-white">OpenStreetMap (Overpass API pública)</h3>
+              <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-600 text-white">Activa por defecto</span>
+              <h3 class="font-bold text-slate-900 dark:text-white">Open Charge Map (API oficial v3)</h3>
             </div>
-            <button onclick="activateOsmSource()" class="px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold shadow-sm transition">
+          </div>
+          <p class="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+            Registro global especializado en movilidad eléctrica con tarifas reales publicadas (`UsageCost`), potencias por conector (`CCS2`, `Tipo 2`, `CHAdeMO`), estado operativo e instrucciones de acceso.
+          </p>
+          <div class="flex flex-col sm:flex-row gap-2">
+            <input id="ocmApiKeyInput" type="text" placeholder="API Key de Open Charge Map"
+              class="flex-1 px-3.5 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-mono outline-none focus:border-emerald-500" />
+            <button id="connectOcmBtn" onclick="activateOcmSource()" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold shadow-sm transition shrink-0">
+              Usar Open Charge Map
+            </button>
+          </div>
+        </div>
+
+        <!-- Opción 2: OpenStreetMap Overpass (Respaldo automático sin clave) -->
+        <div class="p-4 rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-50/60 dark:bg-slate-800/50 space-y-2">
+          <div class="flex items-center justify-between gap-2">
+            <div>
+              <h3 class="font-bold text-slate-900 dark:text-white">OpenStreetMap (Overpass API pública)</h3>
+              <p class="text-xs text-slate-500 dark:text-slate-400">Fuente abierta sin clave (también actúa como respaldo automático).</p>
+            </div>
+            <button onclick="activateOsmSource()" class="px-3.5 py-1.5 rounded-xl bg-slate-900 dark:bg-slate-700 hover:bg-slate-800 dark:hover:bg-slate-600 text-white text-xs font-semibold transition shrink-0">
               Usar OpenStreetMap
             </button>
           </div>
-          <p class="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
-            Consulta en directo la base de datos abierta global de <strong>OpenStreetMap</strong> para cualquier ciudad o zona del mapa que explores (operadores, tipos de enchufe CCS2/Tipo 2/CHAdeMO, potencia kW, horarios y acceso), sin necesidad de registro ni claves.
-          </p>
         </div>
 
-        <!-- Option 2: Open Charge Map -->
-        <div class="p-4 rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-50/60 dark:bg-slate-800/50 space-y-3">
-          <div class="flex items-center justify-between gap-2 flex-wrap">
-            <div>
-              <h3 class="font-bold text-slate-900 dark:text-white">Open Charge Map (Registro global EV)</h3>
-              <p class="text-xs text-slate-500 dark:text-slate-400">API pública colaborativa con tarifas detalladas. Requiere clave gratuita de openchargemap.org.</p>
-            </div>
-          </div>
-          <div class="flex flex-col sm:flex-row gap-2">
-            <input id="ocmApiKeyInput" type="text" placeholder="API Key gratuita de Open Charge Map (X-API-Key)"
-              class="flex-1 px-3.5 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs outline-none focus:border-emerald-500" />
-            <button id="connectOcmBtn" onclick="activateOcmSource()" class="px-4 py-2 rounded-xl bg-slate-900 dark:bg-slate-700 hover:bg-slate-800 dark:hover:bg-slate-600 text-white text-xs font-semibold transition shrink-0">
-              Conectar Open Charge Map
-            </button>
-          </div>
-        </div>
-
-        <!-- Option 3: Custom JSON Endpoint -->
+        <!-- Opción 3: Endpoint JSON Personalizado -->
         <details class="group rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-4">
           <summary class="cursor-pointer font-bold text-xs text-slate-700 dark:text-slate-300 flex items-center justify-between">
             <span>Opción avanzada: Conectar endpoint / proxy JSON propio</span>
@@ -513,7 +334,6 @@
         </details>
       </div>
 
-      <!-- Footer -->
       <div class="px-5 py-3.5 border-t border-slate-100 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/80 flex flex-wrap items-center justify-between gap-2">
         <button onclick="switchToDemoMode()" class="px-3.5 py-2 rounded-xl text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-800 transition">
           Usar datos demo sin conexión
@@ -525,1939 +345,8 @@
     </div>
   </div>
 
-  <!-- ======================= TOAST CONTAINER ======================= -->
+  <!-- Contenedor de Notificaciones Toast -->
   <div id="toastContainer" class="fixed top-20 right-4 z-[1200] flex flex-col gap-2 pointer-events-none"></div>
 
-  <!-- Leaflet JS -->
-  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
-
-  <script>
-    // =========================================================================
-    // CONFIG & CITIES
-    // =========================================================================
-    const CITIES = [
-      { id: 'Madrid', name: 'Madrid', lat: 40.4168, lng: -3.7038, zoom: 13, radiusKm: 8 },
-      { id: 'Barcelona', name: 'Barcelona', lat: 41.3874, lng: 2.1686, zoom: 13, radiusKm: 8 },
-      { id: 'Salamanca', name: 'Salamanca', lat: 40.9701, lng: -5.6635, zoom: 14, radiusKm: 7 },
-      { id: 'Valencia', name: 'Valencia', lat: 39.4699, lng: -0.3763, zoom: 13, radiusKm: 8 },
-      { id: 'Sevilla', name: 'Sevilla', lat: 37.3891, lng: -5.9845, zoom: 13, radiusKm: 8 },
-      { id: 'Bilbao', name: 'Bilbao', lat: 43.2630, lng: -2.9350, zoom: 13, radiusKm: 8 },
-      { id: 'Malaga', name: 'Málaga', lat: 36.7213, lng: -4.4214, zoom: 13, radiusKm: 8 }
-    ];
-
-    const OPERATOR_COLORS = {
-      'Iberdrola': 'bg-emerald-100 text-emerald-800 dark:bg-emerald-500/20 dark:text-emerald-300',
-      'Repsol Waylet': 'bg-orange-100 text-orange-800 dark:bg-orange-500/20 dark:text-orange-300',
-      'Endesa X Way': 'bg-blue-100 text-blue-800 dark:bg-blue-500/20 dark:text-blue-300',
-      'Zunder': 'bg-violet-100 text-violet-800 dark:bg-violet-500/20 dark:text-violet-300',
-      'Tesla Supercharger': 'bg-rose-100 text-rose-800 dark:bg-rose-500/20 dark:text-rose-300',
-      'Ionity': 'bg-indigo-100 text-indigo-800 dark:bg-indigo-500/20 dark:text-indigo-300',
-      'Wenea': 'bg-cyan-100 text-cyan-800 dark:bg-cyan-500/20 dark:text-cyan-300',
-      'Acciona Recarga': 'bg-lime-100 text-lime-800 dark:bg-lime-500/20 dark:text-lime-300',
-      'Allego': 'bg-sky-100 text-sky-800 dark:bg-sky-500/20 dark:text-sky-300',
-      'Mercadona': 'bg-green-100 text-green-800 dark:bg-green-500/20 dark:text-green-300',
-      'Lidl': 'bg-yellow-100 text-yellow-800 dark:bg-yellow-500/20 dark:text-yellow-300',
-      'TotalEnergies': 'bg-amber-100 text-amber-800 dark:bg-amber-500/20 dark:text-amber-300',
-      'Powerdot': 'bg-teal-100 text-teal-800 dark:bg-teal-500/20 dark:text-teal-300',
-      'Telpark': 'bg-fuchsia-100 text-fuchsia-800 dark:bg-fuchsia-500/20 dark:text-fuchsia-300',
-      'Endolla Barcelona': 'bg-pink-100 text-pink-800 dark:bg-pink-500/20 dark:text-pink-300',
-      'EMT Madrid': 'bg-blue-100 text-blue-800 dark:bg-blue-500/20 dark:text-blue-300',
-      'BP pulse': 'bg-emerald-100 text-emerald-800 dark:bg-emerald-500/20 dark:text-emerald-300'
-    };
-
-    const OVERPASS_ENDPOINTS = [
-      'https://overpass.private.coffee/api/interpreter',
-      'https://overpass-api.de/api/interpreter',
-      'https://overpass.kumi.systems/api/interpreter'
-    ];
-
-    // =========================================================================
-    // SIMULATED DATASET (36 realistic stations across 5 Spanish cities)
-    // =========================================================================
-    function buildSimulatedStations() {
-      const now = new Date().toISOString();
-      const raw = [
-        // --- MADRID (8) ---
-        {
-          id: 'mad-01', name: 'Hub Castellana 120', operator: 'Iberdrola',
-          address: 'Paseo de la Castellana 120', city: 'Madrid', lat: 40.4498, lng: -3.6908,
-          pricePerKwh: 0.45, tariffNote: 'Sin suscripción', idleFee: '0,05 €/min tras 60 min',
-          amenities: ['Parking', '24h', 'Cafetería', 'Techo'],
-          connectors: [
-            { id: 1, type: 'CCS2', maxPowerKw: 150, status: 'Libre' },
-            { id: 2, type: 'CCS2', maxPowerKw: 150, status: 'Libre' },
-            { id: 3, type: 'CCS2', maxPowerKw: 50, status: 'Ocupado' },
-            { id: 4, type: 'Tipo 2', maxPowerKw: 22, status: 'Libre' }
-          ]
-        },
-        {
-          id: 'mad-02', name: 'Estación Repsol Méndez Álvaro', operator: 'Repsol Waylet',
-          address: 'Calle de Méndez Álvaro 52', city: 'Madrid', lat: 40.3976, lng: -3.6798,
-          pricePerKwh: 0.49, tariffNote: 'Descuento con app Waylet', idleFee: '0,08 €/min tras 45 min',
-          amenities: ['Cafetería', '24h', 'Aseos'],
-          connectors: [
-            { id: 1, type: 'CCS2', maxPowerKw: 350, status: 'Libre' },
-            { id: 2, type: 'CCS2', maxPowerKw: 350, status: 'Ocupado' },
-            { id: 3, type: 'CHAdeMO', maxPowerKw: 50, status: 'Libre' }
-          ]
-        },
-        {
-          id: 'mad-03', name: 'Supercharger Plaza Norte', operator: 'Tesla Supercharger',
-          address: 'Av. de la Vega 15', city: 'Madrid', lat: 40.4368, lng: -3.7191,
-          pricePerKwh: 0.39, tariffNote: 'Abierto a todos los EV', idleFee: '0,50 €/min al 100%',
-          amenities: ['Parking', '24h', 'Cafetería'],
-          connectors: [
-            { id: 1, type: 'CCS2', maxPowerKw: 250, status: 'Libre' },
-            { id: 2, type: 'CCS2', maxPowerKw: 250, status: 'Libre' },
-            { id: 3, type: 'CCS2', maxPowerKw: 250, status: 'Ocupado' },
-            { id: 4, type: 'CCS2', maxPowerKw: 250, status: 'Ocupado' }
-          ]
-        },
-        {
-          id: 'mad-04', name: 'Parking Serrano Plaza', operator: 'Endesa X Way',
-          address: 'Calle de Serrano 72', city: 'Madrid', lat: 40.4316, lng: -3.6869,
-          pricePerKwh: 0.35, tariffNote: 'Tarifa Pay per Use', idleFee: 'Gratis 2h',
-          amenities: ['Parking', 'Techo', 'Aseos'],
-          connectors: [
-            { id: 1, type: 'Tipo 2', maxPowerKw: 22, status: 'Ocupado' },
-            { id: 2, type: 'Tipo 2', maxPowerKw: 22, status: 'Ocupado' },
-            { id: 3, type: 'CCS2', maxPowerKw: 50, status: 'Ocupado' }
-          ]
-        },
-        {
-          id: 'mad-05', name: 'Zunder A-2 IFEMA', operator: 'Zunder',
-          address: 'Av. del Partenón 5', city: 'Madrid', lat: 40.4654, lng: -3.6163,
-          pricePerKwh: 0.55, tariffNote: 'Plug & Charge disponible', idleFee: '0,06 €/min tras 60 min',
-          amenities: ['Parking', '24h', 'Techo'],
-          connectors: [
-            { id: 1, type: 'CCS2', maxPowerKw: 350, status: 'Libre' },
-            { id: 2, type: 'CCS2', maxPowerKw: 150, status: 'Reservado' },
-            { id: 3, type: 'Tipo 2', maxPowerKw: 22, status: 'Libre' }
-          ]
-        },
-        {
-          id: 'mad-06', name: 'Ionity Las Rozas Hub', operator: 'Ionity',
-          address: 'Ctra. A-6 km 18', city: 'Madrid', lat: 40.4105, lng: -3.7392,
-          pricePerKwh: 0.65, tariffNote: '0,39€ con Passport', idleFee: 'Sin cargo extra',
-          amenities: ['24h', 'Cafetería', 'Aseos'],
-          connectors: [
-            { id: 1, type: 'CCS2', maxPowerKw: 350, status: 'Libre' },
-            { id: 2, type: 'CCS2', maxPowerKw: 350, status: 'Libre' }
-          ]
-        },
-        {
-          id: 'mad-07', name: 'Acciona Atocha Estación', operator: 'Acciona Recarga',
-          address: 'Plaza del Emperador Carlos V', city: 'Madrid', lat: 40.4071, lng: -3.6914,
-          pricePerKwh: 0.31, tariffNote: 'Energía 100% renovable', idleFee: '0,04 €/min tras 90 min',
-          amenities: ['Parking', 'Techo'],
-          connectors: [
-            { id: 1, type: 'Tipo 2', maxPowerKw: 11, status: 'Averiado' },
-            { id: 2, type: 'Tipo 2', maxPowerKw: 11, status: 'Averiado' }
-          ]
-        },
-        {
-          id: 'mad-08', name: 'Wenea Goya Mercado', operator: 'Wenea',
-          address: 'Calle de Alcalá 145', city: 'Madrid', lat: 40.4241, lng: -3.6754,
-          pricePerKwh: 0.42, tariffNote: 'Sin suscripción', idleFee: '0,05 €/min tras 60 min',
-          amenities: ['Parking', 'Cafetería', 'Aseos'],
-          connectors: [
-            { id: 1, type: 'CCS2', maxPowerKw: 50, status: 'Libre' },
-            { id: 2, type: 'CHAdeMO', maxPowerKw: 50, status: 'Ocupado' },
-            { id: 3, type: 'Tipo 2', maxPowerKw: 22, status: 'Libre' }
-          ]
-        },
-
-        // --- BARCELONA (8) ---
-        {
-          id: 'bcn-01', name: 'Diagonal Mar EV Hub', operator: 'Iberdrola',
-          address: 'Avinguda Diagonal 3', city: 'Barcelona', lat: 41.4096, lng: 2.2165,
-          pricePerKwh: 0.44, tariffNote: 'Sin suscripción', idleFee: '0,05 €/min tras 60 min',
-          amenities: ['Parking', 'Cafetería', 'Aseos', 'Techo'],
-          connectors: [
-            { id: 1, type: 'CCS2', maxPowerKw: 150, status: 'Libre' },
-            { id: 2, type: 'CCS2', maxPowerKw: 150, status: 'Libre' },
-            { id: 3, type: 'Tipo 2', maxPowerKw: 22, status: 'Ocupado' }
-          ]
-        },
-        {
-          id: 'bcn-02', name: 'Supercharger Glòries', operator: 'Tesla Supercharger',
-          address: 'Plaça de les Glòries Catalanes 18', city: 'Barcelona', lat: 41.4036, lng: 2.1874,
-          pricePerKwh: 0.38, tariffNote: 'Tarifa valle 0,32€', idleFee: '0,50 €/min al 100%',
-          amenities: ['Parking', '24h', 'Cafetería'],
-          connectors: [
-            { id: 1, type: 'CCS2', maxPowerKw: 250, status: 'Libre' },
-            { id: 2, type: 'CCS2', maxPowerKw: 250, status: 'Ocupado' },
-            { id: 3, type: 'CCS2', maxPowerKw: 250, status: 'Libre' },
-            { id: 4, type: 'CCS2', maxPowerKw: 250, status: 'Ocupado' }
-          ]
-        },
-        {
-          id: 'bcn-03', name: 'Endesa X Eixample', operator: 'Endesa X Way',
-          address: 'Carrer de Balmes 192', city: 'Barcelona', lat: 41.3965, lng: 2.1528,
-          pricePerKwh: 0.36, tariffNote: 'Pago con tarjeta', idleFee: 'Sin cargo 1h',
-          amenities: ['Parking', 'Techo'],
-          connectors: [
-            { id: 1, type: 'Tipo 2', maxPowerKw: 22, status: 'Libre' },
-            { id: 2, type: 'CCS2', maxPowerKw: 50, status: 'Ocupado' }
-          ]
-        },
-        {
-          id: 'bcn-04', name: 'Repsol Waylet Sants', operator: 'Repsol Waylet',
-          address: 'Carrer de Tarragona 108', city: 'Barcelona', lat: 41.3792, lng: 2.1449,
-          pricePerKwh: 0.52, tariffNote: 'Carga ultrarrápida', idleFee: '0,08 €/min tras 45 min',
-          amenities: ['24h', 'Cafetería', 'Aseos'],
-          connectors: [
-            { id: 1, type: 'CCS2', maxPowerKw: 350, status: 'Ocupado' },
-            { id: 2, type: 'CCS2', maxPowerKw: 150, status: 'Ocupado' }
-          ]
-        },
-        {
-          id: 'bcn-05', name: 'Zunder Gran Via 2', operator: 'Zunder',
-          address: 'Avinguda de la Granvia 75', city: 'Barcelona', lat: 41.3586, lng: 2.1292,
-          pricePerKwh: 0.49, tariffNote: 'Autocharge compatible', idleFee: '0,05 €/min tras 60 min',
-          amenities: ['Parking', 'Techo', 'Aseos'],
-          connectors: [
-            { id: 1, type: 'CCS2', maxPowerKw: 150, status: 'Libre' },
-            { id: 2, type: 'CHAdeMO', maxPowerKw: 50, status: 'Libre' },
-            { id: 3, type: 'Tipo 2', maxPowerKw: 22, status: 'Libre' }
-          ]
-        },
-        {
-          id: 'bcn-06', name: 'Ionity El Prat Access', operator: 'Ionity',
-          address: 'C-31 km 192', city: 'Barcelona', lat: 41.3450, lng: 2.1050,
-          pricePerKwh: 0.65, tariffNote: '0,39€ con suscripción', idleFee: 'Sin cargo extra',
-          amenities: ['24h', 'Cafetería', 'Aseos'],
-          connectors: [
-            { id: 1, type: 'CCS2', maxPowerKw: 350, status: 'Libre' },
-            { id: 2, type: 'CCS2', maxPowerKw: 350, status: 'Libre' }
-          ]
-        },
-        {
-          id: 'bcn-07', name: 'Allego Poblenou Tech', operator: 'Allego',
-          address: 'Carrer de Llull 112', city: 'Barcelona', lat: 41.3991, lng: 2.1965,
-          pricePerKwh: 0.59, tariffNote: 'Contactless sin app', idleFee: '0,10 €/min tras 45 min',
-          amenities: ['24h'],
-          connectors: [
-            { id: 1, type: 'CCS2', maxPowerKw: 150, status: 'Averiado' },
-            { id: 2, type: 'Tipo 2', maxPowerKw: 22, status: 'Averiado' }
-          ]
-        },
-        {
-          id: 'bcn-08', name: 'Acciona Moll de la Fusta', operator: 'Acciona Recarga',
-          address: 'Passeig de Colom 12', city: 'Barcelona', lat: 41.3788, lng: 2.1806,
-          pricePerKwh: 0.29, tariffNote: 'Tarifa municipal promo', idleFee: 'Gratis 90 min',
-          amenities: ['Parking', '24h'],
-          connectors: [
-            { id: 1, type: 'Tipo 2', maxPowerKw: 22, status: 'Libre' },
-            { id: 2, type: 'Tipo 2', maxPowerKw: 22, status: 'Ocupado' }
-          ]
-        },
-
-        // --- SALAMANCA (7) ---
-        {
-          id: 'sal-01', name: 'Estación Plaza de España', operator: 'Iberdrola',
-          address: 'Plaza de España 12', city: 'Salamanca', lat: 40.9708, lng: -5.6612,
-          pricePerKwh: 0.39, tariffNote: 'Sin suscripción', idleFee: '0,04 €/min tras 60 min',
-          amenities: ['Parking', '24h', 'Cafetería'],
-          connectors: [
-            { id: 1, type: 'CCS2', maxPowerKw: 150, status: 'Libre' },
-            { id: 2, type: 'CCS2', maxPowerKw: 150, status: 'Libre' },
-            { id: 3, type: 'Tipo 2', maxPowerKw: 22, status: 'Ocupado' }
-          ]
-        },
-        {
-          id: 'sal-02', name: 'Repsol Waylet María Auxiliadora', operator: 'Repsol Waylet',
-          address: 'Av. de María Auxiliadora 78', city: 'Salamanca', lat: 40.9762, lng: -5.6548,
-          pricePerKwh: 0.45, tariffNote: 'Descuento Waylet', idleFee: '0,06 €/min tras 45 min',
-          amenities: ['Cafetería', 'Aseos', '24h'],
-          connectors: [
-            { id: 1, type: 'CCS2', maxPowerKw: 150, status: 'Ocupado' },
-            { id: 2, type: 'CCS2', maxPowerKw: 50, status: 'Libre' },
-            { id: 3, type: 'CHAdeMO', maxPowerKw: 50, status: 'Libre' }
-          ]
-        },
-        {
-          id: 'sal-03', name: 'Endesa X El Corte Inglés', operator: 'Endesa X Way',
-          address: 'Calle de María Auxiliadora 71', city: 'Salamanca', lat: 40.9746, lng: -5.6565,
-          pricePerKwh: 0.34, tariffNote: 'Tarifa estándar', idleFee: 'Gratis 2h',
-          amenities: ['Parking', 'Techo', 'Cafetería', 'Aseos'],
-          connectors: [
-            { id: 1, type: 'Tipo 2', maxPowerKw: 22, status: 'Libre' },
-            { id: 2, type: 'Tipo 2', maxPowerKw: 22, status: 'Libre' },
-            { id: 3, type: 'CCS2', maxPowerKw: 50, status: 'Ocupado' }
-          ]
-        },
-        {
-          id: 'sal-04', name: 'Zunder Ruta de la Plata A-66', operator: 'Zunder',
-          address: 'Ctra. de Zamora km 335', city: 'Salamanca', lat: 40.9854, lng: -5.6761,
-          pricePerKwh: 0.47, tariffNote: 'Plug & Charge', idleFee: '0,05 €/min tras 60 min',
-          amenities: ['24h', 'Techo', 'Cafetería'],
-          connectors: [
-            { id: 1, type: 'CCS2', maxPowerKw: 350, status: 'Libre' },
-            { id: 2, type: 'CCS2', maxPowerKw: 350, status: 'Libre' },
-            { id: 3, type: 'CCS2', maxPowerKw: 150, status: 'Reservado' }
-          ]
-        },
-        {
-          id: 'sal-05', name: 'Wenea Hospital Universitario', operator: 'Wenea',
-          address: 'Paseo de San Vicente 182', city: 'Salamanca', lat: 40.9631, lng: -5.6752,
-          pricePerKwh: 0.38, tariffNote: 'Sin cuota mensual', idleFee: '0,04 €/min tras 90 min',
-          amenities: ['Parking', '24h'],
-          connectors: [
-            { id: 1, type: 'Tipo 2', maxPowerKw: 22, status: 'Ocupado' },
-            { id: 2, type: 'Tipo 2', maxPowerKw: 22, status: 'Ocupado' }
-          ]
-        },
-        {
-          id: 'sal-06', name: 'Acciona Campus Unamuno', operator: 'Acciona Recarga',
-          address: 'Calle Donantes de Sangre s/n', city: 'Salamanca', lat: 40.9655, lng: -5.6708,
-          pricePerKwh: 0.25, tariffNote: 'Tarifa reducida universitaria', idleFee: 'Sin cargo',
-          amenities: ['Parking'],
-          connectors: [
-            { id: 1, type: 'Tipo 2', maxPowerKw: 11, status: 'Libre' },
-            { id: 2, type: 'Tipo 2', maxPowerKw: 11, status: 'Libre' }
-          ]
-        },
-        {
-          id: 'sal-07', name: 'Supercharger Salamanca Sur', operator: 'Tesla Supercharger',
-          address: 'Av. de los Maristas 20', city: 'Salamanca', lat: 40.9589, lng: -5.6615,
-          pricePerKwh: 0.39, tariffNote: 'Abierto a otros EV', idleFee: '0,50 €/min al 100%',
-          amenities: ['Parking', '24h'],
-          connectors: [
-            { id: 1, type: 'CCS2', maxPowerKw: 250, status: 'Averiado' },
-            { id: 2, type: 'CCS2', maxPowerKw: 250, status: 'Libre' }
-          ]
-        },
-
-        // --- VALENCIA (6) ---
-        {
-          id: 'vlc-01', name: 'Hub Ciudad de las Artes', operator: 'Iberdrola',
-          address: 'Av. del Professor López Piñero 14', city: 'Valencia', lat: 39.4561, lng: -0.3545,
-          pricePerKwh: 0.43, tariffNote: 'Sin suscripción', idleFee: '0,05 €/min tras 60 min',
-          amenities: ['Parking', 'Techo', 'Cafetería', 'Aseos'],
-          connectors: [
-            { id: 1, type: 'CCS2', maxPowerKw: 150, status: 'Libre' },
-            { id: 2, type: 'CCS2', maxPowerKw: 150, status: 'Ocupado' },
-            { id: 3, type: 'Tipo 2', maxPowerKw: 22, status: 'Libre' }
-          ]
-        },
-        {
-          id: 'vlc-02', name: 'Supercharger Campanar', operator: 'Tesla Supercharger',
-          address: 'Av. de Pío XII 51', city: 'Valencia', lat: 39.4805, lng: -0.3958,
-          pricePerKwh: 0.37, tariffNote: 'Tarifa valle 0,31€', idleFee: '0,50 €/min al 100%',
-          amenities: ['Parking', '24h', 'Cafetería'],
-          connectors: [
-            { id: 1, type: 'CCS2', maxPowerKw: 250, status: 'Libre' },
-            { id: 2, type: 'CCS2', maxPowerKw: 250, status: 'Libre' },
-            { id: 3, type: 'CCS2', maxPowerKw: 250, status: 'Libre' }
-          ]
-        },
-        {
-          id: 'vlc-03', name: 'Repsol Waylet Puerto', operator: 'Repsol Waylet',
-          address: 'Av. de les Balears 64', city: 'Valencia', lat: 39.4628, lng: -0.3422,
-          pricePerKwh: 0.50, tariffNote: 'Pago con Waylet o tarjeta', idleFee: '0,07 €/min tras 45 min',
-          amenities: ['24h', 'Cafetería', 'Aseos'],
-          connectors: [
-            { id: 1, type: 'CCS2', maxPowerKw: 350, status: 'Ocupado' },
-            { id: 2, type: 'CHAdeMO', maxPowerKw: 50, status: 'Libre' }
-          ]
-        },
-        {
-          id: 'vlc-04', name: 'Endesa X Colón Centro', operator: 'Endesa X Way',
-          address: 'Carrer de Colón 42', city: 'Valencia', lat: 39.4682, lng: -0.3712,
-          pricePerKwh: 0.35, tariffNote: 'Sin cuota mensual', idleFee: 'Gratis 2h',
-          amenities: ['Parking', 'Techo'],
-          connectors: [
-            { id: 1, type: 'Tipo 2', maxPowerKw: 22, status: 'Ocupado' },
-            { id: 2, type: 'Tipo 2', maxPowerKw: 22, status: 'Ocupado' }
-          ]
-        },
-        {
-          id: 'vlc-05', name: 'Zunder V-30 Quart', operator: 'Zunder',
-          address: 'Autovía V-30 km 9', city: 'Valencia', lat: 39.4754, lng: -0.4150,
-          pricePerKwh: 0.54, tariffNote: 'Plug & Charge', idleFee: '0,05 €/min tras 60 min',
-          amenities: ['24h', 'Techo'],
-          connectors: [
-            { id: 1, type: 'CCS2', maxPowerKw: 350, status: 'Libre' },
-            { id: 2, type: 'CCS2', maxPowerKw: 150, status: 'Libre' }
-          ]
-        },
-        {
-          id: 'vlc-06', name: 'Wenea Ruzafa Market', operator: 'Wenea',
-          address: 'Carrer de Cuba 28', city: 'Valencia', lat: 39.4622, lng: -0.3749,
-          pricePerKwh: 0.41, tariffNote: 'Energía verde certificada', idleFee: '0,04 €/min tras 60 min',
-          amenities: ['Parking', 'Cafetería'],
-          connectors: [
-            { id: 1, type: 'CCS2', maxPowerKw: 50, status: 'Averiado' },
-            { id: 2, type: 'Tipo 2', maxPowerKw: 22, status: 'Averiado' }
-          ]
-        },
-
-        // --- SEVILLA (7) ---
-        {
-          id: 'svq-01', name: 'Nervión Plaza Hub', operator: 'Iberdrola',
-          address: 'Av. de Luis de Morales 3', city: 'Sevilla', lat: 37.3865, lng: -5.9722,
-          pricePerKwh: 0.42, tariffNote: 'Sin suscripción', idleFee: '0,05 €/min tras 60 min',
-          amenities: ['Parking', 'Techo', 'Cafetería', 'Aseos'],
-          connectors: [
-            { id: 1, type: 'CCS2', maxPowerKw: 150, status: 'Libre' },
-            { id: 2, type: 'CCS2', maxPowerKw: 150, status: 'Libre' },
-            { id: 3, type: 'Tipo 2', maxPowerKw: 22, status: 'Ocupado' }
-          ]
-        },
-        {
-          id: 'svq-02', name: 'Endesa X Cartuja Tech', operator: 'Endesa X Way',
-          address: 'Av. de Américo Vespucio 5', city: 'Sevilla', lat: 37.4052, lng: -6.0061,
-          pricePerKwh: 0.33, tariffNote: 'Tarifa Pay per Use', idleFee: 'Gratis 2h',
-          amenities: ['Parking', '24h'],
-          connectors: [
-            { id: 1, type: 'CCS2', maxPowerKw: 150, status: 'Libre' },
-            { id: 2, type: 'Tipo 2', maxPowerKw: 22, status: 'Libre' },
-            { id: 3, type: 'Tipo 2', maxPowerKw: 22, status: 'Libre' }
-          ]
-        },
-        {
-          id: 'svq-03', name: 'Repsol Waylet Santa Justa', operator: 'Repsol Waylet',
-          address: 'Av. de Kansas City 32', city: 'Sevilla', lat: 37.3924, lng: -5.9756,
-          pricePerKwh: 0.48, tariffNote: 'Descuento Waylet', idleFee: '0,08 €/min tras 45 min',
-          amenities: ['24h', 'Cafetería', 'Aseos'],
-          connectors: [
-            { id: 1, type: 'CCS2', maxPowerKw: 350, status: 'Ocupado' },
-            { id: 2, type: 'CCS2', maxPowerKw: 150, status: 'Ocupado' },
-            { id: 3, type: 'CHAdeMO', maxPowerKw: 50, status: 'Libre' }
-          ]
-        },
-        {
-          id: 'svq-04', name: 'Supercharger Lagoh', operator: 'Tesla Supercharger',
-          address: 'Av. de Palmas Altas 1', city: 'Sevilla', lat: 37.3422, lng: -5.9896,
-          pricePerKwh: 0.38, tariffNote: 'Abierto a todos los EV', idleFee: '0,50 €/min al 100%',
-          amenities: ['Parking', 'Techo', 'Cafetería'],
-          connectors: [
-            { id: 1, type: 'CCS2', maxPowerKw: 250, status: 'Libre' },
-            { id: 2, type: 'CCS2', maxPowerKw: 250, status: 'Libre' },
-            { id: 3, type: 'CCS2', maxPowerKw: 250, status: 'Ocupado' }
-          ]
-        },
-        {
-          id: 'svq-05', name: 'Zunder Triana Puente', operator: 'Zunder',
-          address: 'Calle Pagés del Corro 98', city: 'Sevilla', lat: 37.3812, lng: -6.0042,
-          pricePerKwh: 0.51, tariffNote: 'Autocharge compatible', idleFee: '0,06 €/min tras 60 min',
-          amenities: ['Parking', '24h'],
-          connectors: [
-            { id: 1, type: 'CCS2', maxPowerKw: 150, status: 'Ocupado' },
-            { id: 2, type: 'Tipo 2', maxPowerKw: 22, status: 'Ocupado' }
-          ]
-        },
-        {
-          id: 'svq-06', name: 'Ionity SE-30 Sur', operator: 'Ionity',
-          address: 'SE-30 km 8', city: 'Sevilla', lat: 37.3720, lng: -5.9480,
-          pricePerKwh: 0.65, tariffNote: '0,39€ con Passport', idleFee: 'Sin cargo extra',
-          amenities: ['24h', 'Cafetería', 'Aseos'],
-          connectors: [
-            { id: 1, type: 'CCS2', maxPowerKw: 350, status: 'Libre' },
-            { id: 2, type: 'CCS2', maxPowerKw: 350, status: 'Libre' }
-          ]
-        },
-        {
-          id: 'svq-07', name: 'Acciona Prado San Sebastián', operator: 'Acciona Recarga',
-          address: 'Av. del Cid 1', city: 'Sevilla', lat: 37.3796, lng: -5.9866,
-          pricePerKwh: 0.28, tariffNote: 'Energía 100% renovable', idleFee: 'Sin cargo 90 min',
-          amenities: ['Parking'],
-          connectors: [
-            { id: 1, type: 'Tipo 2', maxPowerKw: 22, status: 'Libre' },
-            { id: 2, type: 'Tipo 2', maxPowerKw: 22, status: 'Reservado' }
-          ]
-        }
-      ];
-
-      return raw.map(s => ({ ...s, lastUpdated: now }));
-    }
-
-    // =========================================================================
-    // APP STATE
-    // =========================================================================
-    const state = {
-      sourceMode: 'osm', // 'osm' | 'ocm' | 'custom' | 'demo'
-      isDemo: false,
-      isLoading: false,
-      basemap: localStorage.getItem('cargamapa_basemap') || 'esri', // 'esri' | 'ign' | 'osm' | 'satellite'
-      ocmApiKey: localStorage.getItem('cargamapa_ocm_key') || '',
-      apiConfig: { url: '', headerName: '', headerValue: '' },
-      stations: [],
-      filtered: [],
-      selectedId: null,
-      center: { lat: 40.4168, lng: -3.7038, label: 'Madrid', radiusKm: 8 },
-      lastFetchedCenter: null,
-      userLocation: null,
-      favorites: JSON.parse(localStorage.getItem('cargamapa_favs') || '[]'),
-      filters: {
-        search: '',
-        status: 'all', // 'all' | 'available'
-        connector: 'all', // 'all' | 'CCS2' | 'Tipo 2' | 'CHAdeMO'
-        minPower: 0,
-        maxPrice: 1.00, // 1.00 = no upper limit
-        sort: 'distance', // 'distance' | 'price' | 'power'
-        favoritesOnly: false
-      },
-      mobileView: 'list' // 'list' | 'map'
-    };
-
-    let map, baseLayersGroup, markersLayer, userMarker;
-    let activeFetchController = null;
-    const osmAreaCache = new Map();
-
-    // =========================================================================
-    // HELPERS: DISTANCE, STATUS, FORMATTING
-    // =========================================================================
-    function escapeHtml(str) {
-      return String(str ?? '')
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;')
-        .replace(/'/g, '&#39;');
-    }
-
-    function haversineKm(lat1, lon1, lat2, lon2) {
-      const R = 6371;
-      const toRad = d => (d * Math.PI) / 180;
-      const dLat = toRad(lat2 - lat1);
-      const dLon = toRad(lon2 - lon1);
-      const a = Math.sin(dLat / 2) ** 2 +
-                Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) ** 2;
-      return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-    }
-
-    function computeStationMeta(station) {
-      const conns = station.connectors || [];
-      const total = conns.length;
-      const isPublicCensus = station.isCensus === true;
-
-      const free = conns.filter(c => c.status === 'Libre' || c.status === 'Operativo' || c.status === 'Solo clientes').length;
-      const customerOnly = conns.filter(c => c.status === 'Solo clientes').length;
-      const broken = conns.filter(c => c.status === 'Averiado' || c.status === 'Fuera de servicio').length;
-      const maxPowerKw = conns.reduce((m, c) => Math.max(m, Number(c.maxPowerKw) || 0), 0);
-
-      let status = 'offline';
-      let statusLabel = 'Sin servicio';
-      let badgeText = 'Fuera de servicio';
-      let badgeClass = 'bg-slate-200 text-slate-700 dark:bg-slate-700 dark:text-slate-300';
-      let markerBg = '#64748b';
-
-      if (total > 0 && broken < total) {
-        if (isPublicCensus) {
-          if (customerOnly > 0 && customerOnly === total) {
-            status = 'partial';
-            statusLabel = 'Solo clientes';
-            badgeText = `${total} ${total === 1 ? 'toma' : 'tomas'} · Clientes`;
-            badgeClass = 'bg-amber-100 text-amber-800 dark:bg-amber-500/20 dark:text-amber-300';
-            markerBg = '#f59e0b';
-          } else {
-            status = 'available';
-            statusLabel = 'Público';
-            badgeText = `${total} ${total === 1 ? 'toma' : 'tomas'} · Operativo`;
-            badgeClass = 'bg-emerald-100 text-emerald-800 dark:bg-emerald-500/20 dark:text-emerald-300';
-            markerBg = '#10b981';
-          }
-        } else {
-          if (free === total) {
-            status = 'available';
-            statusLabel = 'Libre';
-            badgeText = `${free}/${total} libres · Libre`;
-            badgeClass = 'bg-emerald-100 text-emerald-800 dark:bg-emerald-500/20 dark:text-emerald-300';
-            markerBg = '#10b981';
-          } else if (free > 0) {
-            status = 'partial';
-            statusLabel = 'Parcial';
-            badgeText = `${free}/${total} libres · Parcial`;
-            badgeClass = 'bg-amber-100 text-amber-800 dark:bg-amber-500/20 dark:text-amber-300';
-            markerBg = '#f59e0b';
-          } else {
-            status = 'occupied';
-            statusLabel = 'Ocupado';
-            badgeText = `0/${total} libres · Ocupado`;
-            badgeClass = 'bg-rose-100 text-rose-800 dark:bg-rose-500/20 dark:text-rose-300';
-            markerBg = '#f43f5e';
-          }
-        }
-      }
-
-      const distanceKm = haversineKm(state.center.lat, state.center.lng, station.lat, station.lng);
-      return { total, free, maxPowerKw, status, statusLabel, badgeText, badgeClass, markerBg, distanceKm };
-    }
-
-    function formatPrice(val, isEstimated = false) {
-      const n = Number(val);
-      if (n === 0) return 'Gratis';
-      return `${isEstimated ? '~' : ''}€${n.toFixed(2)}`;
-    }
-
-    function formatMarkerLabel(station) {
-      const n = Number(station.pricePerKwh);
-      if (n === 0) return 'Gratis';
-      if (state.filters.sort === 'power' && station.meta?.maxPowerKw > 0) {
-        return `${station.meta.maxPowerKw} kW`;
-      }
-      return `€${n.toFixed(2)}`;
-    }
-
-    function formatTime(iso) {
-      if (!iso) return '—';
-      const d = new Date(iso);
-      return d.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
-    }
-
-    function showToast(message, type = 'info') {
-      const container = document.getElementById('toastContainer');
-      const el = document.createElement('div');
-      const styles = {
-        info: 'bg-slate-900 text-white dark:bg-slate-800 border-slate-700',
-        success: 'bg-emerald-600 text-white border-emerald-500',
-        warning: 'bg-amber-500 text-white border-amber-400',
-        error: 'bg-rose-600 text-white border-rose-500'
-      };
-      el.className = `pointer-events-auto px-4 py-2.5 rounded-xl shadow-xl border text-xs sm:text-sm font-medium flex items-center gap-2 transition-all duration-300 translate-y-2 opacity-0 ${styles[type] || styles.info}`;
-      el.textContent = message;
-      container.appendChild(el);
-      requestAnimationFrame(() => el.classList.remove('translate-y-2', 'opacity-0'));
-      setTimeout(() => {
-        el.classList.add('opacity-0', 'translate-y-1');
-        setTimeout(() => el.remove(), 300);
-      }, 3400);
-    }
-
-    function setLoadingState(loading, text = 'Consultando cargadores públicos...') {
-      state.isLoading = loading;
-      const badge = document.getElementById('mapLoadingBadge');
-      const label = document.getElementById('mapLoadingText');
-      const refreshIcon = document.getElementById('refreshIcon');
-      if (label) label.textContent = text;
-      if (badge) badge.classList.toggle('hidden', !loading);
-      if (refreshIcon) refreshIcon.classList.toggle('animate-spin', loading);
-      if (loading) {
-        document.getElementById('searchAreaBtn')?.classList.add('hidden');
-      }
-    }
-
-    // =========================================================================
-    // PUBLIC DATA SOURCES: OPENSTREETMAP (OVERPASS) & OPEN CHARGE MAP
-    // =========================================================================
-    function normalizeOperator(tags) {
-      const raw = (tags.operator || tags.brand || tags.network || '').trim();
-      if (!raw) return 'Red Pública';
-      const low = raw.toLowerCase();
-      if (low.includes('iberdrola')) return 'Iberdrola';
-      if (low.includes('endesa') || low.includes('enel')) return 'Endesa X Way';
-      if (low.includes('repsol') || low.includes('waylet') || low.includes('ibil')) return 'Repsol Waylet';
-      if (low.includes('zunder') || low.includes('easycharger')) return 'Zunder';
-      if (low.includes('tesla')) return 'Tesla Supercharger';
-      if (low.includes('ionity')) return 'Ionity';
-      if (low.includes('wenea')) return 'Wenea';
-      if (low.includes('acciona')) return 'Acciona Recarga';
-      if (low.includes('allego')) return 'Allego';
-      if (low.includes('mercadona')) return 'Mercadona';
-      if (low.includes('lidl')) return 'Lidl';
-      if (low.includes('total')) return 'TotalEnergies';
-      if (low.includes('powerdot') || low.includes('power dot')) return 'Powerdot';
-      if (low.includes('telpark') || low.includes('empark')) return 'Telpark';
-      if (low.includes('endolla') || low === 'amb' || low.includes('b:sm')) return 'Endolla Barcelona';
-      if (low.includes('emt')) return 'EMT Madrid';
-      if (low.includes('bp ') || low === 'bp' || low.includes('bp pulse')) return 'BP pulse';
-      return raw.length > 26 ? raw.slice(0, 24) + '…' : raw;
-    }
-
-    function parsePowerKw(rawVal, fallbackKw) {
-      if (!rawVal) return fallbackKw;
-      const str = String(rawVal).replace(',', '.');
-      // Support lists like "50;150 kW" by picking maximum
-      const parts = str.split(/[;|/]/);
-      let best = 0;
-      for (const part of parts) {
-        const match = part.match(/(\d+(?:\.\d+)?)\s*(kw|w|kva)?/i);
-        if (match) {
-          let num = parseFloat(match[1]);
-          const unit = (match[2] || 'kw').toLowerCase();
-          if (unit === 'w' || num > 1000) num = Math.round((num / 1000) * 10) / 10;
-          if (num > best && num <= 1000) best = num;
-        }
-      }
-      return best > 0 ? Math.round(best * 10) / 10 : fallbackKw;
-    }
-
-    function estimateOperatorTariff(operator, maxPowerKw, tags) {
-      if (tags.fee === 'no' || tags.fee === 'free' || tags.charge === '0' || /\b(gratis|free|gratuito)\b/i.test(tags.charge || '')) {
-        return { pricePerKwh: 0.00, priceEstimated: false, tariffNote: 'Recarga gratuita (dato OSM)' };
-      }
-      if (tags.charge) {
-        const m = String(tags.charge).replace(',', '.').match(/(\d+(?:\.\d+)?)\s*(?:€|eur)/i);
-        if (m) {
-          const parsed = parseFloat(m[1]);
-          if (parsed >= 0 && parsed <= 2.5) {
-            return { pricePerKwh: parsed, priceEstimated: false, tariffNote: `Tarifa OSM: ${tags.charge}` };
-          }
-        }
-      }
-      const opBase = {
-        'Mercadona': 0.25,
-        'Lidl': 0.35,
-        'Endolla Barcelona': 0.35,
-        'EMT Madrid': 0.35,
-        'Acciona Recarga': 0.34,
-        'Tesla Supercharger': 0.39,
-        'Telpark': 0.39,
-        'Endesa X Way': maxPowerKw >= 50 ? 0.45 : 0.39,
-        'Wenea': maxPowerKw >= 50 ? 0.46 : 0.39,
-        'Iberdrola': maxPowerKw >= 150 ? 0.54 : (maxPowerKw >= 50 ? 0.45 : 0.39),
-        'Repsol Waylet': maxPowerKw >= 150 ? 0.54 : 0.47,
-        'TotalEnergies': 0.45,
-        'Powerdot': 0.49,
-        'Zunder': maxPowerKw >= 150 ? 0.53 : 0.45,
-        'Allego': 0.58,
-        'BP pulse': 0.55,
-        'Ionity': 0.65
-      };
-      const est = opBase[operator] ?? (maxPowerKw >= 150 ? 0.52 : (maxPowerKw >= 50 ? 0.45 : 0.36));
-      return {
-        pricePerKwh: est,
-        priceEstimated: true,
-        tariffNote: 'Tarifa orientativa según operador'
-      };
-    }
-
-    function parseOsmConnectors(tags, operator) {
-      const isBroken = ['broken', 'closed', 'out_of_order', 'non_operational'].includes((tags.operational_status || '').toLowerCase())
-        || Boolean(tags['disused:amenity']) || tags.construction === 'yes';
-      const isCustomers = tags.access === 'customers' || tags.access === 'permissive';
-      const connStatus = isBroken ? 'Fuera de servicio' : (isCustomers ? 'Solo clientes' : 'Operativo');
-
-      const stationMaxKw = parsePowerKw(tags['charging_station:output'] || tags.output, 0);
-      const defs = [
-        { keys: ['socket:type2_combo', 'socket:ccs', 'socket:tesla_supercharger_ccs', 'socket:tesla_supercharger'], type: 'CCS2', defaultKw: operator === 'Tesla Supercharger' ? 250 : (operator === 'Ionity' ? 350 : 100) },
-        { keys: ['socket:type2', 'socket:type2_cable'], type: 'Tipo 2', defaultKw: 22 },
-        { keys: ['socket:chademo'], type: 'CHAdeMO', defaultKw: 50 },
-        { keys: ['socket:schuko', 'socket:cee_blue', 'socket:typee'], type: 'Schuko', defaultKw: 3.7 }
-      ];
-
-      const connectors = [];
-      let nextId = 1;
-
-      for (const def of defs) {
-        let count = 0;
-        let kw = 0;
-        for (const k of def.keys) {
-          if (tags[k] && tags[k] !== 'no' && tags[k] !== '0') {
-            const parsedCount = parseInt(tags[k], 10);
-            count += Number.isNaN(parsedCount) ? 1 : Math.max(1, parsedCount);
-          }
-          if (tags[`${k}:output`]) {
-            kw = Math.max(kw, parsePowerKw(tags[`${k}:output`], 0));
-          }
-        }
-        if (count > 0) {
-          const finalKw = kw || stationMaxKw || def.defaultKw;
-          const capped = Math.min(count, 10);
-          for (let i = 0; i < capped; i++) {
-            connectors.push({ id: nextId++, type: def.type, maxPowerKw: finalKw, status: connStatus });
-          }
-        }
-      }
-
-      if (connectors.length === 0) {
-        const cap = Math.min(8, Math.max(1, parseInt(tags.capacity, 10) || 2));
-        const isFastOp = ['Tesla Supercharger', 'Ionity', 'Zunder'].includes(operator) || stationMaxKw >= 50;
-        const fallbackType = isFastOp ? 'CCS2' : 'Tipo 2';
-        const fallbackKw = stationMaxKw || (isFastOp ? 120 : 22);
-        for (let i = 0; i < cap; i++) {
-          connectors.push({ id: nextId++, type: fallbackType, maxPowerKw: fallbackKw, status: connStatus });
-        }
-      }
-
-      return connectors;
-    }
-
-    function parseOsmElement(el, fallbackCity, nowIso) {
-      const tags = el.tags || {};
-      if (tags.access === 'private' || tags.access === 'no') return null;
-      if (tags.motorcar === 'no') return null;
-      const hasCarSockets = Boolean(tags['socket:type2'] || tags['socket:type2_cable'] || tags['socket:type2_combo'] || tags['socket:chademo'] || tags['socket:tesla_supercharger']);
-      if ((tags.bicycle === 'yes' || tags.bicycle === 'designated') && tags.motorcar !== 'yes' && !hasCarSockets) {
-        return null;
-      }
-
-      const lat = Number(el.lat ?? el.center?.lat);
-      const lng = Number(el.lon ?? el.center?.lon);
-      if (Number.isNaN(lat) || Number.isNaN(lng)) return null;
-
-      const operator = normalizeOperator(tags);
-      const connectors = parseOsmConnectors(tags, operator);
-      const maxPowerKw = connectors.reduce((m, c) => Math.max(m, Number(c.maxPowerKw) || 0), 0);
-      const tariff = estimateOperatorTariff(operator, maxPowerKw, tags);
-
-      const street = tags['addr:street']
-        ? `${tags['addr:street']}${tags['addr:housenumber'] ? ' ' + tags['addr:housenumber'] : ''}`
-        : (tags['addr:place'] || tags.location || tags.description || '');
-      const city = tags['addr:city'] || tags['addr:town'] || tags['addr:municipality'] || fallbackCity || 'España';
-      const name = tags.name || tags['name:es'] || (street ? `${operator} · ${street}` : `Punto de recarga ${operator}`);
-      const address = street || `Coord. ${lat.toFixed(4)}, ${lng.toFixed(4)}`;
-
-      const amenities = [];
-      if (tags.opening_hours === '24/7') amenities.push('24h');
-      else if (tags.opening_hours) amenities.push(`Horario: ${tags.opening_hours.slice(0, 22)}`);
-      if (tags.covered === 'yes' || tags.parking === 'underground') amenities.push('Techo');
-      if (tags.parking || tags.access === 'customers') amenities.push('Parking');
-      if (tags['payment:contactless'] === 'yes' || tags['payment:credit_cards'] === 'yes') amenities.push('Pago tarjeta');
-      if (tags['payment:app'] === 'yes' || tags['authentication:app'] === 'yes') amenities.push('Pago App');
-      if (tags.lit === 'yes') amenities.push('Iluminado');
-
-      const accessInfo = tags.access === 'customers' ? 'Acceso clientes' : 'Acceso público';
-
-      return {
-        id: `osm-${el.type}-${el.id}`,
-        name,
-        operator,
-        address,
-        city,
-        lat,
-        lng,
-        pricePerKwh: tariff.pricePerKwh,
-        priceEstimated: tariff.priceEstimated,
-        tariffNote: tariff.tariffNote,
-        idleFee: accessInfo,
-        amenities,
-        connectors,
-        isCensus: true,
-        sourceName: 'OpenStreetMap',
-        sourceUrl: `https://www.openstreetmap.org/${el.type}/${el.id}`,
-        lastUpdated: nowIso
-      };
-    }
-
-    function buildBBox(lat, lng, radiusKm = 8) {
-      const clampedR = Math.min(20, Math.max(2, radiusKm));
-      const dLat = clampedR / 111.32;
-      const dLng = clampedR / (111.32 * Math.max(0.2, Math.cos((lat * Math.PI) / 180)));
-      return [
-        (lat - dLat).toFixed(4),
-        (lng - dLng).toFixed(4),
-        (lat + dLat).toFixed(4),
-        (lng + dLng).toFixed(4)
-      ].join(',');
-    }
-
-    async function fetchPublicOsmChargers(lat, lng, radiusKm = 8, forceRefresh = false) {
-      const bbox = buildBBox(lat, lng, radiusKm);
-      const cacheKey = bbox;
-      const cached = osmAreaCache.get(cacheKey);
-      if (!forceRefresh && cached && Date.now() - cached.ts < 5 * 60 * 1000) {
-        state.stations = cached.stations;
-        state.sourceMode = 'osm';
-        state.isDemo = false;
-        state.lastFetchedCenter = { lat, lng };
-        updateModeBadge();
-        applyFiltersAndRender();
-        return;
-      }
-
-      if (activeFetchController) activeFetchController.abort();
-      const controller = new AbortController();
-      activeFetchController = controller;
-
-      setLoadingState(true, `Cargando puntos públicos en ${state.center.label || 'esta zona'}...`);
-
-      const query = `[out:json][timeout:16];(node["amenity"="charging_station"](${bbox});way["amenity"="charging_station"](${bbox}););out center tags 240;`;
-      let lastErr = null;
-
-      for (const endpoint of OVERPASS_ENDPOINTS) {
-        if (controller.signal.aborted) return;
-        const timeoutId = setTimeout(() => {
-          // Only abort sub-attempt via race below
-        }, 12000);
-        try {
-          const res = await Promise.race([
-            fetch(endpoint, {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8' },
-              body: 'data=' + encodeURIComponent(query),
-              signal: controller.signal
-            }),
-            new Promise((_, reject) => setTimeout(() => reject(new Error('Timeout Overpass')), 12000))
-          ]);
-          clearTimeout(timeoutId);
-
-          if (!res.ok) throw new Error(`HTTP ${res.status}`);
-          const json = await res.json();
-          const elements = Array.isArray(json.elements) ? json.elements : [];
-          const nowIso = new Date().toISOString();
-
-          const parsed = elements
-            .map(el => parseOsmElement(el, state.center.label, nowIso))
-            .filter(Boolean);
-
-          state.stations = parsed;
-          state.sourceMode = 'osm';
-          state.isDemo = false;
-          state.lastFetchedCenter = { lat, lng };
-          osmAreaCache.set(cacheKey, { ts: Date.now(), stations: parsed });
-
-          setLoadingState(false);
-          updateModeBadge();
-          applyFiltersAndRender();
-
-          if (parsed.length === 0) {
-            showToast('No se encontraron cargadores públicos mapeados en este radio. Amplía o mueve el mapa.', 'info');
-          }
-          return;
-        } catch (err) {
-          clearTimeout(timeoutId);
-          if (controller.signal.aborted) return;
-          lastErr = err;
-        }
-      }
-
-      setLoadingState(false);
-      if (state.stations.length === 0) {
-        state.stations = buildSimulatedStations();
-        state.sourceMode = 'demo';
-        state.isDemo = true;
-        updateModeBadge();
-        applyFiltersAndRender();
-        showToast(`Sin conexión a Overpass (${lastErr?.message || 'red'}). Mostrando respaldo local.`, 'warning');
-      } else {
-        showToast(`No se pudo actualizar desde Overpass (${lastErr?.message || 'error temporal'}).`, 'warning');
-      }
-    }
-
-    async function fetchOpenChargeMapChargers(lat, lng, radiusKm = 12) {
-      setLoadingState(true, 'Consultando Open Charge Map...');
-      try {
-        const params = new URLSearchParams({
-          output: 'json',
-          latitude: String(lat),
-          longitude: String(lng),
-          distance: String(Math.min(30, Math.max(5, radiusKm))),
-          distanceunit: 'KM',
-          maxresults: '160',
-          compact: 'false',
-          verbose: 'false'
-        });
-        if (state.ocmApiKey) params.set('key', state.ocmApiKey);
-
-        const headers = {};
-        if (state.ocmApiKey) headers['X-API-Key'] = state.ocmApiKey;
-
-        const res = await fetch(`https://api.openchargemap.io/v3/poi/?${params.toString()}`, { headers });
-        if (!res.ok) {
-          if (res.status === 401 || res.status === 403) {
-            throw new Error('Open Charge Map requiere una API Key gratuita válida.');
-          }
-          throw new Error(`HTTP ${res.status}`);
-        }
-        const data = await res.json();
-        if (!Array.isArray(data)) throw new Error('Respuesta inesperada de Open Charge Map');
-
-        const nowIso = new Date().toISOString();
-        state.stations = data.map(item => {
-          const addr = item.AddressInfo || {};
-          const opRaw = item.OperatorInfo?.Title || '';
-          const operator = normalizeOperator({ operator: opRaw });
-          const isOperational = item.StatusType ? item.StatusType.IsOperational !== false : true;
-          const connsRaw = Array.isArray(item.Connections) ? item.Connections : [];
-
-          const connectors = [];
-          let cid = 1;
-          connsRaw.forEach(c => {
-            const title = (c.ConnectionType?.Title || '').toLowerCase();
-            let type = 'Tipo 2';
-            if (title.includes('ccs') || title.includes('combo')) type = 'CCS2';
-            else if (title.includes('chademo')) type = 'CHAdeMO';
-            else if (title.includes('schuko') || title.includes('cee')) type = 'Schuko';
-            const kw = Math.round((Number(c.PowerKW) || (type === 'CCS2' ? 50 : 22)) * 10) / 10;
-            const qty = Math.min(8, Math.max(1, Number(c.Quantity) || 1));
-            const cOp = c.StatusType ? c.StatusType.IsOperational !== false : isOperational;
-            for (let i = 0; i < qty; i++) {
-              connectors.push({
-                id: cid++,
-                type,
-                maxPowerKw: kw,
-                status: cOp ? 'Operativo' : 'Fuera de servicio'
-              });
-            }
-          });
-          if (connectors.length === 0) {
-            connectors.push({ id: 1, type: 'Tipo 2', maxPowerKw: 22, status: isOperational ? 'Operativo' : 'Fuera de servicio' });
-          }
-
-          const maxKw = connectors.reduce((m, c) => Math.max(m, c.maxPowerKw), 0);
-          const tariff = estimateOperatorTariff(operator, maxKw, {
-            charge: item.UsageCost || '',
-            fee: /free|gratis|0,00|0\.00/i.test(item.UsageCost || '') ? 'no' : 'yes'
-          });
-
-          return {
-            id: `ocm-${item.ID}`,
-            name: addr.Title || `${operator} · Punto de recarga`,
-            operator,
-            address: addr.AddressLine1 || addr.Town || 'Dirección pública',
-            city: addr.Town || addr.StateOrProvince || state.center.label || 'España',
-            lat: Number(addr.Latitude),
-            lng: Number(addr.Longitude),
-            pricePerKwh: tariff.pricePerKwh,
-            priceEstimated: tariff.priceEstimated,
-            tariffNote: item.UsageCost ? `OCM: ${item.UsageCost}` : tariff.tariffNote,
-            idleFee: item.UsageType?.Title || 'Acceso público',
-            amenities: [addr.AccessComments ? addr.AccessComments.slice(0, 32) : null].filter(Boolean),
-            connectors,
-            isCensus: true,
-            sourceName: 'Open Charge Map',
-            sourceUrl: `https://openchargemap.org/site/poi/details/${item.ID}`,
-            lastUpdated: item.DateLastStatusUpdate || nowIso
-          };
-        }).filter(s => !Number.isNaN(s.lat) && !Number.isNaN(s.lng));
-
-        state.sourceMode = 'ocm';
-        state.isDemo = false;
-        state.lastFetchedCenter = { lat, lng };
-        setLoadingState(false);
-        updateModeBadge();
-        applyFiltersAndRender();
-        closeApiModal();
-        showToast(`Open Charge Map: ${state.stations.length} estaciones cargadas.`, 'success');
-      } catch (err) {
-        setLoadingState(false);
-        showToast(`Open Charge Map: ${err.message}`, 'error');
-      }
-    }
-
-    async function loadStationsForArea(lat, lng, radiusKm = 8, forceRefresh = false) {
-      if (state.sourceMode === 'osm') {
-        await fetchPublicOsmChargers(lat, lng, radiusKm, forceRefresh);
-      } else if (state.sourceMode === 'ocm') {
-        await fetchOpenChargeMapChargers(lat, lng, Math.max(10, radiusKm));
-      } else if (state.sourceMode === 'custom' && state.apiConfig.url) {
-        await fetchFromProxy(state.apiConfig);
-      } else {
-        applyFiltersAndRender();
-      }
-    }
-
-    async function geocodeAndFly(rawQuery) {
-      const q = rawQuery.trim();
-      if (!q) return;
-      setLoadingState(true, `Buscando ubicación "${q}"...`);
-      try {
-        const params = new URLSearchParams({
-          format: 'json',
-          q: q,
-          limit: '1',
-          addressdetails: '1'
-        });
-        const res = await fetch(`https://nominatim.openstreetmap.org/search?${params.toString()}`, {
-          headers: { 'Accept-Language': 'es' }
-        });
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        const results = await res.json();
-        if (!Array.isArray(results) || results.length === 0) {
-          setLoadingState(false);
-          showToast(`No se encontró la ubicación "${q}".`, 'warning');
-          return;
-        }
-        const hit = results[0];
-        const lat = Number(hit.lat);
-        const lng = Number(hit.lon);
-        const shortName = hit.address?.city || hit.address?.town || hit.address?.village || hit.name || q;
-
-        // Clear text filter so stations at the new location are all visible
-        state.filters.search = '';
-        document.getElementById('searchInputDesktop').value = '';
-        document.getElementById('searchInputMobile').value = '';
-        document.getElementById('clearSearchDesktop').classList.add('hidden');
-        document.getElementById('clearSearchMobile').classList.add('hidden');
-
-        state.center = { lat, lng, label: shortName, radiusKm: 8 };
-        renderCityPills();
-        map.flyTo([lat, lng], 13, { duration: 0.9 });
-        await loadStationsForArea(lat, lng, 8, false);
-        showToast(`Mostrando cargadores públicos cerca de ${shortName}`, 'success');
-      } catch (err) {
-        setLoadingState(false);
-        showToast(`Error al buscar ubicación: ${err.message}`, 'error');
-      }
-    }
-
-    function searchCurrentMapArea() {
-      if (!map) return;
-      const c = map.getCenter();
-      const bounds = map.getBounds();
-      const ne = bounds.getNorthEast();
-      const radiusKm = Math.min(20, Math.max(3, haversineKm(c.lat, c.lng, ne.lat, ne.lng) * 0.75));
-      state.center = { lat: c.lat, lng: c.lng, label: 'Zona del mapa', radiusKm };
-      document.getElementById('searchAreaBtn').classList.add('hidden');
-      renderCityPills();
-      loadStationsForArea(c.lat, c.lng, radiusKm, false);
-    }
-
-    // =========================================================================
-    // INITIALIZATION & PUBLIC BASEMAPS (NO API KEY REQUIRED)
-    // =========================================================================
-    function initTheme() {
-      const saved = localStorage.getItem('cargamapa_theme');
-      if (saved === 'dark' || (!saved && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
-        document.documentElement.classList.add('dark');
-      } else {
-        document.documentElement.classList.remove('dark');
-      }
-    }
-
-    function toggleTheme() {
-      const isDark = document.documentElement.classList.toggle('dark');
-      localStorage.setItem('cargamapa_theme', isDark ? 'dark' : 'light');
-      updateMapTiles();
-    }
-
-    function setBasemap(mode) {
-      state.basemap = mode;
-      localStorage.setItem('cargamapa_basemap', mode);
-      updateMapTiles();
-    }
-
-    function updateBasemapButtonsUI() {
-      document.querySelectorAll('.basemap-btn').forEach(btn => {
-        const active = btn.dataset.basemap === state.basemap;
-        btn.className = `basemap-btn px-2.5 py-1 rounded-full transition ${
-          active
-            ? 'bg-slate-900 text-white dark:bg-emerald-600 shadow-sm'
-            : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
-        }`;
-      });
-    }
-
-    function updateMapTiles() {
-      if (!map) return;
-      if (!baseLayersGroup) {
-        baseLayersGroup = L.layerGroup().addTo(map);
-      }
-      baseLayersGroup.clearLayers();
-
-      const isDark = document.documentElement.classList.contains('dark');
-      const mapEl = document.getElementById('map');
-      const mode = state.basemap || 'esri';
-
-      // Apply subtle CSS dark inversion only to light-only raster basemaps (IGN / OSM)
-      const needsCssDark = isDark && (mode === 'ign' || mode === 'osm');
-      mapEl.classList.toggle('dark-raster-tiles', needsCssDark);
-
-      if (mode === 'ign') {
-        const ignLayer = L.tileLayer(
-          'https://www.ign.es/wmts/ign-base?service=WMTS&request=GetTile&version=1.0.0&layer=IGNBaseTodo&style=default&format=image/jpeg&tileMatrixSet=GoogleMapsCompatible&tileMatrix={z}&tileRow={y}&tileCol={x}',
-          {
-            attribution: 'CC BY 4.0 <a href="https://www.ign.es" target="_blank">IGN España</a>',
-            maxNativeZoom: 19,
-            maxZoom: 19
-          }
-        );
-        baseLayersGroup.addLayer(ignLayer);
-      } else if (mode === 'osm') {
-        let loadedCount = 0;
-        let errorCount = 0;
-        const osmLayer = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-          attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank">OpenStreetMap</a>',
-          maxNativeZoom: 19,
-          maxZoom: 19
-        });
-        osmLayer.on('tileload', () => { loadedCount++; });
-        osmLayer.on('tileerror', () => {
-          errorCount++;
-          if (loadedCount === 0 && errorCount >= 4 && state.basemap === 'osm') {
-            showToast('OSM bloqueó carga directa local; cambiando a Callejero público.', 'info');
-            setBasemap('esri');
-          }
-        });
-        baseLayersGroup.addLayer(osmLayer);
-      } else if (mode === 'satellite') {
-        const imagery = L.tileLayer(
-          'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
-          {
-            attribution: 'Tiles &copy; Esri &mdash; Esri, Maxar, Earthstar Geographics, IGN',
-            maxNativeZoom: 19,
-            maxZoom: 19
-          }
-        );
-        const labels = L.tileLayer(
-          'https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}',
-          {
-            maxNativeZoom: 19,
-            maxZoom: 19,
-            pane: 'overlayPane'
-          }
-        );
-        baseLayersGroup.addLayer(imagery);
-        baseLayersGroup.addLayer(labels);
-      } else {
-        // 'esri' default: public keyless Esri basemaps (works on file:// and https:// without API keys)
-        if (isDark) {
-          const darkBase = L.tileLayer(
-            'https://services.arcgisonline.com/arcgis/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}',
-            {
-              attribution: 'Tiles &copy; Esri, HERE, Garmin, &copy; OpenStreetMap',
-              maxNativeZoom: 16,
-              maxZoom: 19
-            }
-          );
-          const darkRef = L.tileLayer(
-            'https://services.arcgisonline.com/arcgis/rest/services/Canvas/World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}',
-            {
-              maxNativeZoom: 16,
-              maxZoom: 19
-            }
-          );
-          baseLayersGroup.addLayer(darkBase);
-          baseLayersGroup.addLayer(darkRef);
-        } else {
-          const streetTopo = L.tileLayer(
-            'https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}',
-            {
-              attribution: 'Tiles &copy; Esri, HERE, Garmin, IGN, &copy; OpenStreetMap',
-              maxNativeZoom: 19,
-              maxZoom: 19
-            }
-          );
-          baseLayersGroup.addLayer(streetTopo);
-        }
-      }
-
-      updateBasemapButtonsUI();
-    }
-
-    function initMap() {
-      map = L.map('map', { zoomControl: false }).setView([state.center.lat, state.center.lng], 13);
-      L.control.zoom({ position: 'bottomright' }).addTo(map);
-      updateMapTiles();
-      markersLayer = L.layerGroup().addTo(map);
-
-      map.on('moveend', () => {
-        if (state.isLoading || (state.sourceMode !== 'osm' && state.sourceMode !== 'ocm')) return;
-        if (!state.lastFetchedCenter) return;
-        const c = map.getCenter();
-        const movedKm = haversineKm(c.lat, c.lng, state.lastFetchedCenter.lat, state.lastFetchedCenter.lng);
-        const btn = document.getElementById('searchAreaBtn');
-        if (btn) {
-          btn.classList.toggle('hidden', movedKm < 2.2);
-          lucide.createIcons();
-        }
-      });
-    }
-
-    function renderCityPills() {
-      const container = document.getElementById('cityPills');
-      container.innerHTML = CITIES.map(c => {
-        const active = state.center.label === c.name;
-        return `<button onclick="selectCity('${c.id}')"
-          class="shrink-0 px-3 py-1.5 rounded-full text-xs font-semibold transition border ${
-            active
-              ? 'bg-slate-900 text-white border-slate-900 dark:bg-emerald-600 dark:border-emerald-600'
-              : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-100 dark:bg-slate-800 dark:text-slate-200 dark:border-slate-700 dark:hover:bg-slate-700'
-          }">${c.name}</button>`;
-      }).join('');
-    }
-
-    function selectCity(cityId) {
-      const city = CITIES.find(c => c.id === cityId);
-      if (!city) return;
-      state.selectedId = null;
-      document.getElementById('detailPanel').classList.add('hidden');
-      state.center = { lat: city.lat, lng: city.lng, label: city.name, radiusKm: city.radiusKm || 8 };
-      map.flyTo([city.lat, city.lng], city.zoom, { duration: 0.85 });
-      renderCityPills();
-      loadStationsForArea(city.lat, city.lng, city.radiusKm || 8, false);
-    }
-
-    function useGeolocation() {
-      if (!navigator.geolocation) {
-        showToast('Tu navegador no soporta geolocalización.', 'warning');
-        return;
-      }
-      showToast('Obteniendo tu ubicación actual...', 'info');
-      navigator.geolocation.getCurrentPosition(
-        pos => {
-          const { latitude: lat, longitude: lng } = pos.coords;
-          state.userLocation = { lat, lng };
-          state.center = { lat, lng, label: 'Mi ubicación', radiusKm: 8 };
-
-          if (userMarker) map.removeLayer(userMarker);
-          userMarker = L.marker([lat, lng], {
-            icon: L.divIcon({
-              className: '',
-              html: '<div class="user-location-dot"></div>',
-              iconSize: [16, 16],
-              iconAnchor: [8, 8]
-            })
-          }).addTo(map);
-
-          map.flyTo([lat, lng], 13, { duration: 1.0 });
-          renderCityPills();
-          loadStationsForArea(lat, lng, 8, false);
-          showToast('Ubicación actualizada. Cargando puntos públicos cercanos.', 'success');
-        },
-        err => {
-          let msg = 'No se pudo obtener tu ubicación.';
-          if (err.code === 1) msg = 'Permiso de ubicación denegado. Usa los botones de ciudad.';
-          showToast(msg, 'warning');
-        },
-        { enableHighAccuracy: true, timeout: 8000 }
-      );
-    }
-
-    // =========================================================================
-    // FILTERING, SORTING & RENDERING
-    // =========================================================================
-    function applyFiltersAndRender() {
-      const f = state.filters;
-      const q = f.search.trim().toLowerCase();
-
-      const enriched = state.stations.map(s => ({
-        ...s,
-        meta: computeStationMeta(s)
-      }));
-
-      state.filtered = enriched.filter(s => {
-        if (f.favoritesOnly && !state.favorites.includes(s.id)) return false;
-        if (f.status === 'available' && s.meta.free === 0) return false;
-        if (f.connector !== 'all' && !s.connectors.some(c => c.type === f.connector)) return false;
-        if (f.minPower > 0 && s.meta.maxPowerKw < f.minPower) return false;
-        if (f.maxPrice < 0.999 && Number(s.pricePerKwh) > f.maxPrice + 0.0001) return false;
-        if (q) {
-          const hay = `${s.name} ${s.operator} ${s.address} ${s.city}`.toLowerCase();
-          if (!hay.includes(q)) return false;
-        }
-        return true;
-      });
-
-      state.filtered.sort((a, b) => {
-        if (f.sort === 'price') return a.pricePerKwh - b.pricePerKwh || a.meta.distanceKm - b.meta.distanceKm;
-        if (f.sort === 'power') return b.meta.maxPowerKw - a.meta.maxPowerKw || a.meta.distanceKm - b.meta.distanceKm;
-        return a.meta.distanceKm - b.meta.distanceKm;
-      });
-
-      updateFilterChipsUI();
-      renderSummary();
-      renderStationList();
-      renderMarkers();
-      lucide.createIcons();
-    }
-
-    function updateFilterChipsUI() {
-      const f = state.filters;
-      document.querySelectorAll('.status-filter-btn').forEach(btn => {
-        const active = btn.dataset.status === f.status;
-        btn.className = `status-filter-btn flex-1 py-1.5 px-2.5 rounded-lg text-xs font-semibold transition ${
-          active ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-sm' : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
-        }`;
-      });
-      document.querySelectorAll('.conn-filter-btn').forEach(btn => {
-        const active = btn.dataset.connector === f.connector;
-        btn.className = `conn-filter-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold transition ${
-          active ? 'bg-emerald-600 text-white shadow-sm' : 'bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300'
-        }`;
-      });
-      document.querySelectorAll('.power-filter-btn').forEach(btn => {
-        const active = Number(btn.dataset.power) === f.minPower;
-        btn.className = `power-filter-btn flex-1 py-1.5 px-2 rounded-lg text-xs font-semibold transition ${
-          active ? 'bg-slate-900 dark:bg-emerald-600 text-white shadow-sm' : 'bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300'
-        }`;
-      });
-
-      let count = 0;
-      if (f.status !== 'all') count++;
-      if (f.connector !== 'all') count++;
-      if (f.minPower > 0) count++;
-      if (f.maxPrice < 0.999) count++;
-      if (f.favoritesOnly) count++;
-      const badge = document.getElementById('activeFilterCount');
-      badge.textContent = count;
-      badge.classList.toggle('hidden', count === 0);
-
-      const favBtn = document.getElementById('favOnlyBtn');
-      favBtn.classList.toggle('text-amber-500', f.favoritesOnly);
-    }
-
-    function renderSummary() {
-      const list = state.filtered;
-      document.getElementById('summaryCount').textContent = list.length;
-      if (list.length === 0) {
-        document.getElementById('summaryCheapest').textContent = '—';
-        document.getElementById('summaryAvailable').textContent = '0';
-      } else {
-        const cheapest = Math.min(...list.map(s => s.pricePerKwh));
-        const totalAvail = list.reduce((sum, s) => sum + s.meta.free, 0);
-        document.getElementById('summaryCheapest').textContent = cheapest === 0 ? 'Gratis' : `${cheapest.toFixed(2)}€`;
-        document.getElementById('summaryAvailable').textContent = totalAvail;
-      }
-      const latest = state.stations[0]?.lastUpdated;
-      document.getElementById('lastUpdatedLabel').textContent = state.isLoading
-        ? 'Consultando fuente pública...'
-        : `Actualizado: ${formatTime(latest)}`;
-    }
-
-    function renderStationList() {
-      const container = document.getElementById('stationList');
-      if (state.isLoading && state.stations.length === 0) {
-        container.innerHTML = `
-          <div class="flex flex-col items-center justify-center text-center py-16 px-6">
-            <div class="w-12 h-12 rounded-2xl bg-emerald-50 dark:bg-emerald-500/15 flex items-center justify-center text-emerald-600 dark:text-emerald-400 mb-3">
-              <i data-lucide="loader-2" class="w-6 h-6 animate-spin"></i>
-            </div>
-            <h3 class="font-bold text-sm text-slate-800 dark:text-slate-200">Cargando puntos de recarga públicos...</h3>
-            <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">Consultando OpenStreetMap en tiempo real para ${escapeHtml(state.center.label)}.</p>
-          </div>`;
-        return;
-      }
-
-      if (state.filtered.length === 0) {
-        const q = state.filters.search.trim();
-        container.innerHTML = `
-          <div class="flex flex-col items-center justify-center text-center py-12 px-6">
-            <div class="w-12 h-12 rounded-2xl bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-slate-400 mb-3">
-              <i data-lucide="search-x" class="w-6 h-6"></i>
-            </div>
-            <h3 class="font-bold text-sm text-slate-800 dark:text-slate-200">No hay estaciones aquí con esos criterios</h3>
-            <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">
-              ${q ? `¿Quieres mover el mapa a "${escapeHtml(q)}" y buscar cargadores públicos allí?` : 'Prueba a ampliar el mapa, pulsar "Buscar en esta zona" o limpiar los filtros.'}
-            </p>
-            <div class="flex flex-wrap items-center justify-center gap-2 mt-4">
-              ${q ? `<button onclick="geocodeAndFly(state.filters.search)" class="px-4 py-2 rounded-xl bg-slate-900 dark:bg-emerald-600 text-white text-xs font-semibold hover:opacity-90 transition">Ir a "${escapeHtml(q)}" en el mapa</button>` : ''}
-              <button onclick="resetFilters()" class="px-4 py-2 rounded-xl bg-slate-200 dark:bg-slate-800 text-slate-800 dark:text-slate-200 text-xs font-semibold hover:opacity-90 transition">Limpiar filtros</button>
-            </div>
-          </div>`;
-        return;
-      }
-
-      container.innerHTML = state.filtered.map(s => {
-        const isSel = state.selectedId === s.id;
-        const isFav = state.favorites.includes(s.id);
-        const opClass = OPERATOR_COLORS[s.operator] || 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300';
-        const connTypes = [...new Set(s.connectors.map(c => c.type))].join(' · ');
-        const isFreePrice = Number(s.pricePerKwh) === 0;
-
-        return `
-          <article onclick="selectStation('${escapeHtml(s.id)}', true)"
-            class="group cursor-pointer rounded-2xl p-3.5 border transition-all duration-200 ${
-              isSel
-                ? 'bg-emerald-50/70 dark:bg-emerald-500/10 border-emerald-500 shadow-sm'
-                : 'bg-white dark:bg-slate-800/60 border-slate-200/80 dark:border-slate-700/70 hover:border-slate-300 dark:hover:border-slate-600 hover:shadow-md'
-            }">
-            <div class="flex items-start justify-between gap-2">
-              <div class="min-w-0">
-                <div class="flex items-center gap-1.5 flex-wrap mb-1">
-                  <span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${opClass}">${escapeHtml(s.operator)}</span>
-                  <span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${s.meta.badgeClass}">
-                    ${escapeHtml(s.meta.badgeText)}
-                  </span>
-                </div>
-                <h3 class="font-bold text-sm text-slate-900 dark:text-white truncate">${escapeHtml(s.name)}</h3>
-                <p class="text-xs text-slate-500 dark:text-slate-400 truncate mt-0.5">${escapeHtml(s.address)} · ${escapeHtml(s.city)}</p>
-              </div>
-              <button onclick="event.stopPropagation(); toggleFavorite('${escapeHtml(s.id)}')" title="Favorito"
-                class="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-700 transition shrink-0 ${isFav ? 'text-amber-500' : 'text-slate-300 dark:text-slate-600'}">
-                <i data-lucide="star" class="w-4 h-4 ${isFav ? 'fill-current' : ''}"></i>
-              </button>
-            </div>
-
-            <div class="flex items-end justify-between mt-3 pt-2.5 border-t border-slate-100 dark:border-slate-700/60">
-              <div class="flex items-center gap-3 text-xs text-slate-600 dark:text-slate-300">
-                <span class="inline-flex items-center gap-1 font-semibold">
-                  <i data-lucide="navigation" class="w-3.5 h-3.5 text-slate-400"></i>
-                  ${s.meta.distanceKm.toFixed(1)} km
-                </span>
-                <span class="inline-flex items-center gap-1 font-semibold">
-                  <i data-lucide="zap" class="w-3.5 h-3.5 text-emerald-500"></i>
-                  ${s.meta.maxPowerKw} kW
-                </span>
-                <span class="hidden sm:inline text-[11px] text-slate-400 truncate max-w-[125px]">${escapeHtml(connTypes)}</span>
-              </div>
-              <div class="text-right leading-none shrink-0">
-                <span class="text-base font-extrabold ${isFreePrice ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-900 dark:text-white'}">${formatPrice(s.pricePerKwh, s.priceEstimated)}</span>
-                ${isFreePrice ? '' : '<span class="text-[10px] font-medium text-slate-500 dark:text-slate-400">/kWh</span>'}
-              </div>
-            </div>
-          </article>`;
-      }).join('');
-    }
-
-    function renderMarkers() {
-      markersLayer.clearLayers();
-      state.filtered.forEach(s => {
-        const isSel = state.selectedId === s.id;
-        const label = formatMarkerLabel(s);
-        const html = `
-          <div class="ev-marker-wrapper">
-            <div class="ev-marker-pill ${isSel ? 'active-marker' : ''}" style="background:${s.meta.markerBg}; color:#ffffff;">
-              <span>${escapeHtml(label)}</span>
-            </div>
-          </div>`;
-
-        const marker = L.marker([s.lat, s.lng], {
-          icon: L.divIcon({
-            className: '',
-            html,
-            iconSize: [64, 28],
-            iconAnchor: [32, 14]
-          }),
-          zIndexOffset: isSel ? 1000 : 0
-        });
-        marker.on('click', () => selectStation(s.id, false));
-        markersLayer.addLayer(marker);
-      });
-    }
-
-    function selectStation(id, fromList = false) {
-      state.selectedId = id;
-      const station = state.filtered.find(s => s.id === id) || state.stations.map(x => ({ ...x, meta: computeStationMeta(x) })).find(x => x.id === id);
-      if (!station) return;
-
-      if (fromList && window.innerWidth < 1024) {
-        setMobileView('map');
-      }
-
-      map.flyTo([station.lat, station.lng], Math.max(map.getZoom(), 15), { duration: 0.7 });
-      renderStationList();
-      renderMarkers();
-      renderDetailPanel(station);
-      lucide.createIcons();
-    }
-
-    function closeDetailPanel() {
-      state.selectedId = null;
-      document.getElementById('detailPanel').classList.add('hidden');
-      renderStationList();
-      renderMarkers();
-    }
-
-    function renderDetailPanel(s) {
-      const panel = document.getElementById('detailPanel');
-      const isFav = state.favorites.includes(s.id);
-      const opClass = OPERATOR_COLORS[s.operator] || 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300';
-      const mapsUrl = `https://www.google.com/maps/dir/?api=1&destination=${s.lat},${s.lng}`;
-      const isFreePrice = Number(s.pricePerKwh) === 0;
-
-      const connectorsHtml = s.connectors.map(c => {
-        const badge = (c.status === 'Libre' || c.status === 'Operativo')
-          ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-500/20 dark:text-emerald-300'
-          : c.status === 'Ocupado'
-            ? 'bg-rose-100 text-rose-800 dark:bg-rose-500/20 dark:text-rose-300'
-            : (c.status === 'Reservado' || c.status === 'Solo clientes')
-              ? 'bg-amber-100 text-amber-800 dark:bg-amber-500/20 dark:text-amber-300'
-              : 'bg-slate-200 text-slate-600 dark:bg-slate-700 dark:text-slate-300';
-        return `
-          <div class="flex items-center justify-between px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200/70 dark:border-slate-700/60">
-            <div class="flex items-center gap-2.5">
-              <span class="w-6 h-6 rounded-lg bg-white dark:bg-slate-700 border border-slate-200 dark:border-slate-600 text-[11px] font-bold flex items-center justify-center">#${c.id}</span>
-              <div>
-                <div class="text-xs font-bold text-slate-900 dark:text-white">${escapeHtml(c.type)}</div>
-                <div class="text-[11px] text-slate-500 dark:text-slate-400">Hasta ${c.maxPowerKw} kW</div>
-              </div>
-            </div>
-            <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold ${badge}">${escapeHtml(c.status)}</span>
-          </div>`;
-      }).join('');
-
-      const amenitiesHtml = (s.amenities || []).map(a =>
-        `<span class="px-2 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-[11px] font-medium text-slate-600 dark:text-slate-300">${escapeHtml(a)}</span>`
-      ).join('');
-
-      const tariffTitle = state.isDemo
-        ? 'Tarifa simulada'
-        : (s.priceEstimated ? 'Tarifa orientativa' : 'Tarifa pública');
-
-      const sourceFooterLabel = state.isDemo
-        ? 'Datos simulados'
-        : `Fuente: ${s.sourceName || 'API pública'}`;
-
-      panel.innerHTML = `
-        <div class="px-4 py-3.5 border-b border-slate-100 dark:border-slate-800 flex items-start justify-between gap-2 bg-slate-50/70 dark:bg-slate-900">
-          <div class="min-w-0">
-            <div class="flex items-center gap-1.5 flex-wrap mb-1">
-              <span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${opClass}">${escapeHtml(s.operator)}</span>
-              <span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${s.meta.badgeClass}">${escapeHtml(s.meta.badgeText)}</span>
-            </div>
-            <h3 class="font-extrabold text-base text-slate-900 dark:text-white leading-tight">${escapeHtml(s.name)}</h3>
-            <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">${escapeHtml(s.address)}, ${escapeHtml(s.city)} · ${s.meta.distanceKm.toFixed(1)} km</p>
-          </div>
-          <div class="flex items-center gap-1 shrink-0">
-            <button onclick="toggleFavorite('${escapeHtml(s.id)}')" class="p-1.5 rounded-lg hover:bg-slate-200/70 dark:hover:bg-slate-800 ${isFav ? 'text-amber-500' : 'text-slate-400'}">
-              <i data-lucide="star" class="w-4 h-4 ${isFav ? 'fill-current' : ''}"></i>
-            </button>
-            <button onclick="closeDetailPanel()" class="p-1.5 rounded-lg hover:bg-slate-200/70 dark:hover:bg-slate-800 text-slate-400">
-              <i data-lucide="x" class="w-4 h-4"></i>
-            </button>
-          </div>
-        </div>
-
-        <div class="p-4 overflow-y-auto custom-scroll space-y-4">
-          <!-- Pricing Box -->
-          <div class="p-3 rounded-xl bg-emerald-50/80 dark:bg-emerald-500/10 border border-emerald-200/80 dark:border-emerald-500/30 flex items-center justify-between gap-2">
-            <div>
-              <div class="text-[11px] font-semibold text-emerald-800 dark:text-emerald-300 uppercase tracking-wider">${tariffTitle}</div>
-              <div class="text-xs text-emerald-700/80 dark:text-emerald-200/80 mt-0.5">${escapeHtml(s.tariffNote || 'Según operador')} · ${escapeHtml(s.idleFee || 'Acceso público')}</div>
-            </div>
-            <div class="text-right shrink-0">
-              <div class="text-xl font-extrabold text-emerald-700 dark:text-emerald-300">${formatPrice(s.pricePerKwh, s.priceEstimated)}</div>
-              ${isFreePrice ? '' : '<div class="text-[10px] font-semibold text-emerald-600/80 dark:text-emerald-400/80">/kWh</div>'}
-            </div>
-          </div>
-
-          <!-- Connectors List -->
-          <div>
-            <h4 class="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-2">Conectores (${s.connectors.length})</h4>
-            <div class="space-y-2 max-h-48 overflow-y-auto custom-scroll pr-0.5">${connectorsHtml}</div>
-          </div>
-
-          <!-- Amenities -->
-          ${amenitiesHtml ? `
-          <div>
-            <h4 class="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-2">Detalles y servicios</h4>
-            <div class="flex flex-wrap gap-1.5">${amenitiesHtml}</div>
-          </div>` : ''}
-
-          <div class="text-[11px] text-slate-400 flex items-center justify-between pt-1">
-            <span>Actualizado: ${formatTime(s.lastUpdated)}</span>
-            ${s.sourceUrl
-              ? `<a href="${escapeHtml(s.sourceUrl)}" target="_blank" rel="noopener noreferrer" class="text-emerald-600 dark:text-emerald-400 font-semibold hover:underline">${escapeHtml(sourceFooterLabel)} ↗</a>`
-              : `<span>${escapeHtml(sourceFooterLabel)}</span>`}
-          </div>
-        </div>
-
-        <div class="px-4 py-3 border-t border-slate-100 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900">
-          <a href="${mapsUrl}" target="_blank" rel="noopener noreferrer"
-            class="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-slate-900 dark:bg-emerald-600 hover:bg-slate-800 dark:hover:bg-emerald-500 text-white text-sm font-semibold shadow-sm transition">
-            <i data-lucide="external-link" class="w-4 h-4"></i>
-            Abrir ruta en Google Maps
-          </a>
-        </div>
-      `;
-      panel.classList.remove('hidden');
-    }
-
-    // =========================================================================
-    // FILTER HANDLERS & INTERACTIONS
-    // =========================================================================
-    function toggleFilters() {
-      document.getElementById('filterBar').classList.toggle('hidden');
-    }
-    function setStatusFilter(val) {
-      state.filters.status = val;
-      applyFiltersAndRender();
-    }
-    function setConnectorFilter(val) {
-      state.filters.connector = val;
-      applyFiltersAndRender();
-    }
-    function setPowerFilter(val) {
-      state.filters.minPower = Number(val);
-      applyFiltersAndRender();
-    }
-    function setSort(val) {
-      state.filters.sort = val;
-      applyFiltersAndRender();
-    }
-    function toggleFavoritesOnly() {
-      state.filters.favoritesOnly = !state.filters.favoritesOnly;
-      applyFiltersAndRender();
-    }
-    function toggleFavorite(id) {
-      const idx = state.favorites.indexOf(id);
-      if (idx === -1) {
-        state.favorites.push(id);
-        showToast('Añadido a favoritos', 'success');
-      } else {
-        state.favorites.splice(idx, 1);
-        showToast('Eliminado de favoritos', 'info');
-      }
-      localStorage.setItem('cargamapa_favs', JSON.stringify(state.favorites));
-      applyFiltersAndRender();
-      if (state.selectedId === id) {
-        const s = state.stations.map(x => ({ ...x, meta: computeStationMeta(x) })).find(x => x.id === id);
-        if (s) renderDetailPanel(s);
-        lucide.createIcons();
-      }
-    }
-    function resetFilters() {
-      state.filters = { search: '', status: 'all', connector: 'all', minPower: 0, maxPrice: 1.00, sort: 'distance', favoritesOnly: false };
-      document.getElementById('searchInputDesktop').value = '';
-      document.getElementById('searchInputMobile').value = '';
-      document.getElementById('clearSearchDesktop').classList.add('hidden');
-      document.getElementById('clearSearchMobile').classList.add('hidden');
-      document.getElementById('maxPriceSlider').value = '1.00';
-      document.getElementById('maxPriceLabel').textContent = 'Sin límite';
-      document.getElementById('sortSelect').value = 'distance';
-      applyFiltersAndRender();
-    }
-
-    // Mobile list / map toggle
-    function setMobileView(mode) {
-      state.mobileView = mode;
-      const sidebar = document.getElementById('sidebarPanel');
-      const mapSec = document.getElementById('mapSection');
-      const icon = document.getElementById('mobileViewIcon');
-      const text = document.getElementById('mobileViewText');
-
-      if (window.innerWidth >= 1024) {
-        sidebar.classList.remove('hidden');
-        mapSec.classList.remove('hidden');
-        setTimeout(() => map.invalidateSize(), 150);
-        return;
-      }
-
-      if (mode === 'map') {
-        sidebar.classList.add('hidden');
-        mapSec.classList.remove('hidden');
-        icon.setAttribute('data-lucide', 'list');
-        text.textContent = 'Ver lista';
-        setTimeout(() => map.invalidateSize(), 120);
-      } else {
-        sidebar.classList.remove('hidden');
-        mapSec.classList.add('hidden');
-        icon.setAttribute('data-lucide', 'map');
-        text.textContent = 'Ver mapa';
-      }
-      lucide.createIcons();
-    }
-
-    function toggleMobileView() {
-      setMobileView(state.mobileView === 'list' ? 'map' : 'list');
-    }
-
-    // Refresh stations from active public data source (or demo mode)
-    async function refreshStations() {
-      if (state.sourceMode === 'osm') {
-        await fetchPublicOsmChargers(state.center.lat, state.center.lng, state.center.radiusKm || 8, true);
-        showToast(`Datos públicos actualizados (${state.stations.length} estaciones)`, 'success');
-        return;
-      }
-      if (state.sourceMode === 'ocm') {
-        await fetchOpenChargeMapChargers(state.center.lat, state.center.lng, state.center.radiusKm || 12);
-        return;
-      }
-      if (state.sourceMode === 'custom' && state.apiConfig.url) {
-        setLoadingState(true, 'Actualizando desde endpoint...');
-        await fetchFromProxy(state.apiConfig);
-        setLoadingState(false);
-        return;
-      }
-
-      const icon = document.getElementById('refreshIcon');
-      icon.classList.add('animate-spin');
-      setTimeout(() => {
-        const now = new Date().toISOString();
-        const pool = ['Libre', 'Libre', 'Ocupado', 'Reservado'];
-        state.stations = state.stations.map(s => {
-          const updatedConns = s.connectors.map(c => {
-            if (c.status === 'Averiado') return c;
-            if (Math.random() < 0.14) {
-              return { ...c, status: pool[Math.floor(Math.random() * pool.length)] };
-            }
-            return c;
-          });
-          return { ...s, connectors: updatedConns, lastUpdated: now };
-        });
-
-        applyFiltersAndRender();
-        if (state.selectedId) {
-          const s = state.stations.map(x => ({ ...x, meta: computeStationMeta(x) })).find(x => x.id === state.selectedId);
-          if (s) renderDetailPanel(s);
-          lucide.createIcons();
-        }
-        icon.classList.remove('animate-spin');
-        showToast('Estado simulado actualizado', 'success');
-      }, 400);
-    }
-
-    // =========================================================================
-    // DATA SOURCE MODAL LOGIC (OSM PUBLIC / OPEN CHARGE MAP / CUSTOM / DEMO)
-    // =========================================================================
-    function openApiModal() {
-      const ocmInput = document.getElementById('ocmApiKeyInput');
-      if (ocmInput) ocmInput.value = state.ocmApiKey || '';
-      document.getElementById('apiModal').classList.remove('hidden');
-      lucide.createIcons();
-    }
-    function closeApiModal() {
-      document.getElementById('apiModal').classList.add('hidden');
-    }
-
-    async function activateOsmSource() {
-      state.sourceMode = 'osm';
-      state.isDemo = false;
-      closeApiModal();
-      updateModeBadge();
-      await fetchPublicOsmChargers(state.center.lat, state.center.lng, state.center.radiusKm || 8, true);
-      showToast('Conectado a OpenStreetMap (fuente pública en directo)', 'success');
-    }
-
-    async function activateOcmSource() {
-      const key = document.getElementById('ocmApiKeyInput').value.trim();
-      state.ocmApiKey = key;
-      localStorage.setItem('cargamapa_ocm_key', key);
-      const btn = document.getElementById('connectOcmBtn');
-      btn.disabled = true;
-      btn.textContent = 'Conectando...';
-      await fetchOpenChargeMapChargers(state.center.lat, state.center.lng, 12);
-      btn.disabled = false;
-      btn.textContent = 'Conectar Open Charge Map';
-    }
-
-    async function fetchFromProxy(config) {
-      try {
-        const headers = {};
-        if (config.headerName && config.headerValue) {
-          headers[config.headerName] = config.headerValue;
-        }
-        const res = await fetch(config.url, { headers });
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        const data = await res.json();
-        if (!Array.isArray(data)) throw new Error('La respuesta no es un array JSON.');
-
-        const now = new Date().toISOString();
-        state.stations = data.map((s, i) => ({
-          id: s.id || `live-${i}`,
-          name: s.name || 'Estación sin nombre',
-          operator: s.operator || 'Operador',
-          address: s.address || '',
-          city: s.city || '',
-          lat: Number(s.lat),
-          lng: Number(s.lng),
-          pricePerKwh: Number(s.pricePerKwh ?? 0.45),
-          priceEstimated: false,
-          tariffNote: s.tariffNote || '',
-          idleFee: s.idleFee || '',
-          amenities: Array.isArray(s.amenities) ? s.amenities : [],
-          connectors: Array.isArray(s.connectors) ? s.connectors : [],
-          isCensus: false,
-          sourceName: 'API personalizada',
-          lastUpdated: s.lastUpdated || now
-        })).filter(s => !Number.isNaN(s.lat) && !Number.isNaN(s.lng));
-
-        state.sourceMode = 'custom';
-        state.isDemo = false;
-        state.apiConfig = { ...config };
-        updateModeBadge();
-        applyFiltersAndRender();
-        closeApiModal();
-        showToast(`Conectado: ${state.stations.length} estaciones cargadas desde tu endpoint.`, 'success');
-      } catch (err) {
-        showToast(`Error al conectar con el endpoint: ${err.message}`, 'error');
-      }
-    }
-
-    async function connectRealApi() {
-      const url = document.getElementById('apiUrlInput').value.trim();
-      const headerName = document.getElementById('apiHeaderName').value.trim();
-      const headerValue = document.getElementById('apiHeaderValue').value.trim();
-      if (!url) {
-        showToast('Introduce la URL de tu endpoint JSON.', 'warning');
-        return;
-      }
-      const btn = document.getElementById('connectApiBtn');
-      btn.disabled = true;
-      btn.textContent = 'Conectando...';
-      await fetchFromProxy({ url, headerName, headerValue });
-      btn.disabled = false;
-      btn.textContent = 'Cargar JSON personalizado';
-    }
-
-    function switchToDemoMode() {
-      if (activeFetchController) activeFetchController.abort();
-      setLoadingState(false);
-      state.sourceMode = 'demo';
-      state.isDemo = true;
-      state.apiConfig = { url: '', headerName: '', headerValue: '' };
-      state.stations = buildSimulatedStations();
-      document.getElementById('searchAreaBtn')?.classList.add('hidden');
-      updateModeBadge();
-      applyFiltersAndRender();
-      closeApiModal();
-      showToast('Modo demo local activado (datos simulados).', 'info');
-    }
-
-    function updateModeBadge() {
-      const badge = document.getElementById('dataModeBadge');
-      if (state.isDemo || state.sourceMode === 'demo') {
-        badge.className = 'inline-flex items-center gap-1.5 text-[11px] font-medium px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 dark:bg-amber-500/15 dark:text-amber-300 border border-amber-200/80 dark:border-amber-500/30 hover:opacity-90 transition w-fit mt-0.5';
-        badge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span><span id="dataModeBadgeText">Modo demo · Datos locales</span>`;
-      } else {
-        const label = state.sourceMode === 'ocm'
-          ? 'Datos públicos · Open Charge Map'
-          : (state.sourceMode === 'custom' ? 'API propia conectada' : 'Datos públicos · OpenStreetMap');
-        badge.className = 'inline-flex items-center gap-1.5 text-[11px] font-medium px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300 border border-emerald-200/80 dark:border-emerald-500/30 hover:opacity-90 transition w-fit mt-0.5';
-        badge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span><span id="dataModeBadgeText">${label}</span>`;
-      }
-    }
-
-    // =========================================================================
-    // EVENT BINDINGS & BOOTSTRAP
-    // =========================================================================
-    function bindSearchInputs() {
-      const desktop = document.getElementById('searchInputDesktop');
-      const mobile = document.getElementById('searchInputMobile');
-      const clearD = document.getElementById('clearSearchDesktop');
-      const clearM = document.getElementById('clearSearchMobile');
-
-      const sync = (val) => {
-        state.filters.search = val;
-        desktop.value = val;
-        mobile.value = val;
-        clearD.classList.toggle('hidden', !val);
-        clearM.classList.toggle('hidden', !val);
-        applyFiltersAndRender();
-      };
-
-      const handleEnter = (e) => {
-        if (e.key === 'Enter') {
-          const val = e.target.value.trim();
-          if (val && (state.filtered.length === 0 || val.length >= 3)) {
-            geocodeAndFly(val);
-          }
-        }
-      };
-
-      desktop.addEventListener('input', e => sync(e.target.value));
-      mobile.addEventListener('input', e => sync(e.target.value));
-      desktop.addEventListener('keydown', handleEnter);
-      mobile.addEventListener('keydown', handleEnter);
-      clearD.addEventListener('click', () => sync(''));
-      clearM.addEventListener('click', () => sync(''));
-    }
-
-    window.addEventListener('load', () => {
-      initTheme();
-      initMap();
-      renderCityPills();
-      bindSearchInputs();
-      updateModeBadge();
-
-      const priceSlider = document.getElementById('maxPriceSlider');
-      priceSlider.addEventListener('input', e => {
-        const val = Number(e.target.value);
-        state.filters.maxPrice = val;
-        document.getElementById('maxPriceLabel').textContent = val >= 0.999 ? 'Sin límite' : `${val.toFixed(2)} €/kWh`;
-        applyFiltersAndRender();
-      });
-
-      window.addEventListener('resize', () => {
-        if (window.innerWidth >= 1024) {
-          document.getElementById('sidebarPanel').classList.remove('hidden');
-          document.getElementById('mapSection').classList.remove('hidden');
-          map.invalidateSize();
-        }
-      });
-
-      if (window.innerWidth < 1024) {
-        setMobileView('list');
-      }
-
-      applyFiltersAndRender();
-      // Automatically fetch real public EV charging stations on load
-      loadStationsForArea(state.center.lat, state.center.lng, state.center.radiusKm || 8, false);
-    });
-  </script>
 </body>
 </html>

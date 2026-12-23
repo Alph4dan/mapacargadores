@@ -40,11 +40,14 @@
     'https://overpass.kumi.systems/api/interpreter'
   ];
 
+  const DEFAULT_OCM_API_KEY = '3097f454-48bf-4c69-b184-f4635301b97e';
+
   const STORAGE_KEYS = {
     THEME: 'cargamapa_theme',
     FAVORITES: 'cargamapa_favs',
     BASEMAP: 'cargamapa_basemap',
-    OCM_KEY: 'cargamapa_ocm_key'
+    OCM_KEY: 'cargamapa_ocm_key',
+    SOURCE_MODE: 'cargamapa_source_mode'
   };
 
   const CACHE_TTL_MS = 5 * 60 * 1000; // 5 minutos
@@ -53,6 +56,7 @@
     CITIES,
     OPERATOR_COLORS,
     OVERPASS_ENDPOINTS,
+    DEFAULT_OCM_API_KEY,
     STORAGE_KEYS,
     CACHE_TTL_MS
   };
